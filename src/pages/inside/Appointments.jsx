@@ -2,7 +2,7 @@
 
 import { useState, useMemo, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Form, Modal, Input as AntdInput, Space, Tag, Upload, Checkbox, Radio, Card, Descriptions } from 'antd';
+import { Form, Modal, Input as AntdInput, Space, Tag, Upload, Checkbox, Radio, Card, Descriptions, Tabs } from 'antd';
 import { HiPlus, HiOutlineCalendar, HiOutlineClock, HiOutlineUser, HiOutlinePhone, HiOutlineMail } from 'react-icons/hi';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { z } from 'zod';
@@ -19,40 +19,18 @@ import { AppointmentContainer, AppointmentHeader, ActionBar, FormSectionDivider,
 import { theme } from '@theme/theme';
 import { fetchDoctors } from '@services/doctors.service';
 import { fetchAppointments, createAppointment, fetchDoctorAvailability, fetchTimeSlots } from '@services/appointments.service';
+import { fetchDoctorSchedules, createDoctorSchedule, updateDoctorSchedule, deleteDoctorSchedule } from '@services/doctorSchedules.service';
 import { useMessage } from '@context/MessageProvider';
 import { useNotification } from '@context/NotificationProvider';
 
 const appointmentSchema = z.object({
     doctorId: z.string().min(1, 'Doctor selection is required'),
-    appointmentType: z.string().min(1, 'Appointment type is required'),
     preferredDate: z.string().min(1, 'Preferred date is required'),
     selectedTimeSlot: z.string().min(1, 'Time slot is required'),
-    appointmentMode: z.string().min(1, 'Appointment mode is required'),
-    clinicLocation: z.string().optional(),
     patientName: z.string().min(1, 'Full name is required'),
-    patientEmail: z.string().email('Invalid email address'),
     patientPhone: z.string().min(10, 'Phone number must be at least 10 digits'),
-    patientDateOfBirth: z.string().optional(),
-    patientAge: z.string().optional(),
     patientGender: z.string().min(1, 'Gender is required'),
-    patientAddress: z.string().optional(),
     reasonForVisit: z.string().min(1, 'Reason for visit is required'),
-    symptoms: z.string().optional(),
-    existingConditions: z.string().optional(),
-    currentMedications: z.string().optional(),
-    previousDoctor: z.string().optional(),
-    insuranceProvider: z.string().optional(),
-    policyNumber: z.string().optional(),
-    paymentMethod: z.string().optional(),
-    preferredLanguage: z.string().optional(),
-    specialAssistance: z.string().optional(),
-    additionalNotes: z.string().optional(),
-    emergencyContactName: z.string().optional(),
-    emergencyContactRelation: z.string().optional(),
-    emergencyContactPhone: z.string().optional(),
-    agreeToTerms: z.boolean().refine((val) => val === true, 'You must agree to terms and conditions'),
-    consentDataStorage: z.boolean().optional(),
-    consentNotifications: z.boolean().optional(),
 });
 
 export const APPOINTMENT_TYPES = [
@@ -88,11 +66,24 @@ const LANGUAGES = [
     { value: 'sindhi', label: 'Sindhi' },
 ];
 
+const DAYS_OF_WEEK = [
+    { value: 'monday', label: 'Monday' },
+    { value: 'tuesday', label: 'Tuesday' },
+    { value: 'wednesday', label: 'Wednesday' },
+    { value: 'thursday', label: 'Thursday' },
+    { value: 'friday', label: 'Friday' },
+    { value: 'saturday', label: 'Saturday' },
+    { value: 'sunday', label: 'Sunday' },
+];
+
 const Appointments = () => {
     const [form] = Form.useForm();
+    const [scheduleForm] = Form.useForm();
     const navigate = useNavigate();
+    const [activeTab, setActiveTab] = useState('appointments');
     const [isModalOpen, setIsModalOpen] = useState(false);
-    const [isSummaryModalOpen, setIsSummaryModalOpen] = useState(false);
+    const [isScheduleModalOpen, setIsScheduleModalOpen] = useState(false);
+    const [editingSchedule, setEditingSchedule] = useState(null);
     const [selectedDoctor, setSelectedDoctor] = useState(null);
     const [availableTimeSlots, setAvailableTimeSlots] = useState([]);
     const [selectedTimeSlot, setSelectedTimeSlot] = useState(null);
@@ -108,6 +99,11 @@ const Appointments = () => {
     const { data: appointmentsData = [], isLoading: isLoadingAppointments } = useQuery({
         queryKey: ['appointments'],
         queryFn: fetchAppointments,
+    });
+
+    const { data: schedulesData = [], isLoading: isLoadingSchedules } = useQuery({
+        queryKey: ['doctorSchedules'],
+        queryFn: fetchDoctorSchedules,
     });
 
     // Format doctors for dropdown with availability indicator
@@ -140,26 +136,29 @@ const Appointments = () => {
     const selectedDoctorId = Form.useWatch('doctorId', form);
     const preferredDate = Form.useWatch('preferredDate', form);
 
-    // Update time slots when doctor or date changes
+    // Update time slots when doctor or date changes based on schedule
     useEffect(() => {
         if (selectedDoctorId && preferredDate) {
-            fetchTimeSlots(selectedDoctorId, preferredDate).then(setAvailableTimeSlots);
+            if (schedulesData.length > 0) {
+                fetchTimeSlots(selectedDoctorId, preferredDate, schedulesData, appointmentsData).then(setAvailableTimeSlots);
+            } else {
+                setAvailableTimeSlots([]);
+            }
         } else {
             setAvailableTimeSlots([]);
         }
-    }, [selectedDoctorId, preferredDate]);
+    }, [selectedDoctorId, preferredDate, schedulesData, appointmentsData]);
 
     const createMutation = useMutation({
         mutationFn: createAppointment,
         onSuccess: () => {
             queryClient.invalidateQueries({ queryKey: ['appointments'] });
             setIsModalOpen(false);
-            setIsSummaryModalOpen(false);
             form.resetFields();
             setSelectedDoctor(null);
             setSelectedTimeSlot(null);
             setAvailableTimeSlots([]);
-            showNotification('success', 'Appointment Booked', 'Your appointment has been successfully booked.');
+            showNotification('success', 'Appointment Created', 'Appointment has been successfully created.');
         },
         onError: (error) => {
             showMessage('error', 'Failed to book appointment. Please try again.');
@@ -172,14 +171,17 @@ const Appointments = () => {
             const formattedValues = {
                 ...values,
                 preferredDate: values.preferredDate?.format ? values.preferredDate.format('YYYY-MM-DD') : values.preferredDate,
-                patientDateOfBirth: values.patientDateOfBirth?.format ? values.patientDateOfBirth.format('YYYY-MM-DD') : values.patientDateOfBirth,
             };
             
-            const validated = appointmentSchema.parse(formattedValues);
+            // Get doctor name for display
+            const doctor = doctorsData.find((doc) => doc.id === formattedValues.doctorId);
+            const appointmentData = {
+                ...formattedValues,
+                doctorName: doctor ? `${doctor.firstName} ${doctor.lastName}` : 'N/A',
+            };
             
-            // Show summary modal before submitting
-            setIsSummaryModalOpen(true);
-            form.setFieldsValue(validated);
+            const validated = appointmentSchema.parse(appointmentData);
+            createMutation.mutate(validated);
         } catch (error) {
             if (error instanceof z.ZodError) {
                 const fieldErrors = {};
@@ -191,14 +193,8 @@ const Appointments = () => {
         }
     };
 
-    const handleConfirmSubmit = () => {
-        const values = form.getFieldsValue();
-        createMutation.mutate(values);
-    };
-
     const handleCancel = () => {
         setIsModalOpen(false);
-        setIsSummaryModalOpen(false);
         form.resetFields();
         setSelectedDoctor(null);
         setSelectedTimeSlot(null);
@@ -208,6 +204,202 @@ const Appointments = () => {
     const handleRowClick = (record) => {
         navigate(`/appointments/${record.id}`, { state: { appointment: record } });
     };
+
+    // Schedule management handlers
+    const scheduleSchema = z.object({
+        doctorId: z.string().min(1, 'Doctor selection is required'),
+        dayOfWeek: z.string().min(1, 'Day of week is required'),
+        startTime: z.string().min(1, 'Start time is required'),
+        endTime: z.string().min(1, 'End time is required'),
+        breakStartTime: z.string().optional(),
+        breakEndTime: z.string().optional(),
+        isAvailable: z.boolean().optional(),
+        maxAppointments: z.string().min(1, 'Max appointments is required'),
+        appointmentDuration: z.string().min(1, 'Appointment duration is required'),
+    });
+
+    const createScheduleMutation = useMutation({
+        mutationFn: createDoctorSchedule,
+        onSuccess: () => {
+            queryClient.invalidateQueries({ queryKey: ['doctorSchedules'] });
+            setIsScheduleModalOpen(false);
+            scheduleForm.resetFields();
+            setEditingSchedule(null);
+            showNotification('success', 'Schedule Created', 'Doctor schedule has been successfully created.');
+        },
+    });
+
+    const updateScheduleMutation = useMutation({
+        mutationFn: ({ id, data }) => updateDoctorSchedule(id, data),
+        onSuccess: () => {
+            queryClient.invalidateQueries({ queryKey: ['doctorSchedules'] });
+            setIsScheduleModalOpen(false);
+            scheduleForm.resetFields();
+            setEditingSchedule(null);
+            showNotification('success', 'Schedule Updated', 'Doctor schedule has been successfully updated.');
+        },
+    });
+
+    const deleteScheduleMutation = useMutation({
+        mutationFn: deleteDoctorSchedule,
+        onSuccess: () => {
+            queryClient.invalidateQueries({ queryKey: ['doctorSchedules'] });
+            showNotification('success', 'Schedule Deleted', 'Doctor schedule has been successfully deleted.');
+        },
+    });
+
+    const handleScheduleSubmit = async (values) => {
+        try {
+            // Format time values if they are dayjs objects
+            const formattedValues = {
+                ...values,
+                startTime: values.startTime?.format ? values.startTime.format('HH:mm') : values.startTime,
+                endTime: values.endTime?.format ? values.endTime.format('HH:mm') : values.endTime,
+                breakStartTime: values.breakStartTime?.format ? values.breakStartTime.format('HH:mm') : values.breakStartTime,
+                breakEndTime: values.breakEndTime?.format ? values.breakEndTime.format('HH:mm') : values.breakEndTime,
+            };
+            
+            // Get doctor name for display
+            const doctor = doctorsData.find((doc) => doc.id === formattedValues.doctorId);
+            const scheduleData = {
+                ...formattedValues,
+                doctorName: doctor ? `${doctor.firstName} ${doctor.lastName}` : 'N/A',
+            };
+            
+            const validated = scheduleSchema.parse(scheduleData);
+            if (editingSchedule) {
+                updateScheduleMutation.mutate({ id: editingSchedule.id, data: validated });
+            } else {
+                createScheduleMutation.mutate(validated);
+            }
+        } catch (error) {
+            if (error instanceof z.ZodError) {
+                const fieldErrors = {};
+                error.errors.forEach((err) => {
+                    fieldErrors[err.path[0]] = { errors: [{ message: err.message }] };
+                });
+                scheduleForm.setFields(fieldErrors);
+            }
+        }
+    };
+
+    const handleScheduleCancel = () => {
+        setIsScheduleModalOpen(false);
+        scheduleForm.resetFields();
+        setEditingSchedule(null);
+    };
+
+    const handleEditSchedule = (record) => {
+        setEditingSchedule(record);
+        scheduleForm.setFieldsValue({
+            doctorId: record.doctorId,
+            dayOfWeek: record.dayOfWeek,
+            startTime: record.startTime ? dayjs(record.startTime, 'HH:mm') : null,
+            endTime: record.endTime ? dayjs(record.endTime, 'HH:mm') : null,
+            breakStartTime: record.breakStartTime ? dayjs(record.breakStartTime, 'HH:mm') : null,
+            breakEndTime: record.breakEndTime ? dayjs(record.breakEndTime, 'HH:mm') : null,
+            isAvailable: record.isAvailable,
+            maxAppointments: record.maxAppointments.toString(),
+            appointmentDuration: record.appointmentDuration.toString(),
+        });
+        setIsScheduleModalOpen(true);
+    };
+
+    const handleDeleteSchedule = (id) => {
+        Modal.confirm({
+            title: 'Delete Schedule',
+            content: 'Are you sure you want to delete this schedule?',
+            onOk: () => {
+                deleteScheduleMutation.mutate(id);
+            },
+        });
+    };
+
+    const scheduleColumns = [
+        {
+            title: 'Doctor',
+            dataIndex: 'doctorName',
+            key: 'doctorName',
+        },
+        {
+            title: 'Day',
+            dataIndex: 'dayOfWeek',
+            key: 'dayOfWeek',
+            render: (day) => DAYS_OF_WEEK.find((d) => d.value === day)?.label || day,
+        },
+        {
+            title: 'Start Time',
+            dataIndex: 'startTime',
+            key: 'startTime',
+            render: (time) => time || 'N/A',
+        },
+        {
+            title: 'End Time',
+            dataIndex: 'endTime',
+            key: 'endTime',
+            render: (time) => time || 'N/A',
+        },
+        {
+            title: 'Break Time',
+            key: 'breakTime',
+            render: (_, record) => {
+                if (record.breakStartTime && record.breakEndTime) {
+                    return `${record.breakStartTime} - ${record.breakEndTime}`;
+                }
+                return 'N/A';
+            },
+            responsive: ['lg'],
+        },
+        {
+            title: 'Max Appointments',
+            dataIndex: 'maxAppointments',
+            key: 'maxAppointments',
+            responsive: ['lg'],
+        },
+        {
+            title: 'Duration (min)',
+            dataIndex: 'appointmentDuration',
+            key: 'appointmentDuration',
+            responsive: ['md'],
+        },
+        {
+            title: 'Status',
+            dataIndex: 'isAvailable',
+            key: 'isAvailable',
+            render: (isAvailable) => (
+                <Tag color={isAvailable ? 'green' : 'red'}>
+                    {isAvailable ? 'Available' : 'Unavailable'}
+                </Tag>
+            ),
+        },
+        {
+            title: 'Action',
+            key: 'action',
+            render: (_, record) => (
+                <Space>
+                    <Button
+                        type="link"
+                        onClick={(e) => {
+                            e.stopPropagation();
+                            handleEditSchedule(record);
+                        }}
+                    >
+                        Edit
+                    </Button>
+                    <Button
+                        type="link"
+                        danger
+                        onClick={(e) => {
+                            e.stopPropagation();
+                            handleDeleteSchedule(record.id);
+                        }}
+                    >
+                        Delete
+                    </Button>
+                </Space>
+            ),
+        },
+    ];
 
     const columns = [
         {
@@ -232,30 +424,83 @@ const Appointments = () => {
             key: 'selectedTimeSlot',
         },
         {
-            title: 'Type',
-            dataIndex: 'appointmentType',
-            key: 'appointmentType',
-            render: (type) => APPOINTMENT_TYPES.find((t) => t.value === type)?.label || type,
-        },
-        {
-            title: 'Mode',
-            dataIndex: 'appointmentMode',
-            key: 'appointmentMode',
-            render: (mode) => APPOINTMENT_MODES.find((m) => m.value === mode)?.label || mode,
-        },
-        {
             title: 'Status',
             dataIndex: 'status',
             key: 'status',
             render: (status) => {
                 const colorMap = {
-                    pending: 'orange',
+                    scheduled: 'blue',
                     confirmed: 'green',
+                    pending: 'orange',
                     cancelled: 'red',
-                    completed: 'blue',
+                    completed: 'cyan',
                 };
-                return <Tag color={colorMap[status] || 'default'}>{status?.toUpperCase() || 'PENDING'}</Tag>;
+                const statusLabels = {
+                    scheduled: 'SCHEDULED',
+                    confirmed: 'CONFIRMED',
+                    pending: 'PENDING',
+                    cancelled: 'CANCELLED',
+                    completed: 'COMPLETED',
+                };
+                return <Tag color={colorMap[status] || 'default'}>{statusLabels[status] || status?.toUpperCase() || 'PENDING'}</Tag>;
             },
+        },
+    ];
+
+    const tabItems = [
+        {
+            key: 'appointments',
+            label: 'Appointments',
+            children: (
+                <>
+                    <Container $marginTop={24}>
+                        <TableContainer
+                            title="Appointments"
+                            showSearch={true}
+                            searchPlaceholder="Search appointments by patient name, doctor..."
+                            dataSource={appointmentsData}
+                            columns={columns}
+                            rowKey="id"
+                            loading={isLoadingAppointments}
+                            onRow={(record) => ({
+                                onClick: () => handleRowClick(record),
+                                style: { cursor: 'pointer' },
+                            })}
+                            pagination={{
+                                pageSize: 10,
+                                showSizeChanger: false,
+                                showQuickJumper: false,
+                                responsive: true,
+                            }}
+                        />
+                    </Container>
+                </>
+            ),
+        },
+        {
+            key: 'schedules',
+            label: 'Doctor Schedules',
+            children: (
+                <>
+                    <Container $marginTop={24}>
+                        <TableContainer
+                            title="Doctor Schedules"
+                            showSearch={true}
+                            searchPlaceholder="Search schedules by doctor name, day..."
+                            dataSource={schedulesData}
+                            columns={scheduleColumns}
+                            rowKey="id"
+                            loading={isLoadingSchedules}
+                            pagination={{
+                                pageSize: 10,
+                                showSizeChanger: false,
+                                showQuickJumper: false,
+                                responsive: true,
+                            }}
+                        />
+                    </Container>
+                </>
+            ),
         },
     ];
 
@@ -263,46 +508,48 @@ const Appointments = () => {
         <AppointmentContainer>
             <AppointmentHeader>
                 <ActionBar>
-                    <Button
-                        type="primary"
-                        icon={<HiPlus />}
-                        onClick={() => setIsModalOpen(true)}
-                        size="large"
-                    >
-                        Book Appointment
-                    </Button>
+                    {activeTab === 'appointments' ? (
+                        <Button
+                            type="primary"
+                            icon={<HiPlus />}
+                            onClick={() => setIsModalOpen(true)}
+                            size="large"
+                        >
+                            Create Appointment
+                        </Button>
+                    ) : (
+                        <Button
+                            type="primary"
+                            icon={<HiPlus />}
+                            onClick={() => {
+                                setEditingSchedule(null);
+                                scheduleForm.resetFields();
+                                setIsScheduleModalOpen(true);
+                            }}
+                            size="large"
+                        >
+                            Create Schedule
+                        </Button>
+                    )}
                 </ActionBar>
             </AppointmentHeader>
 
             <Container $marginTop={24}>
-                <TableContainer
-                    title="Appointments"
-                    showSearch={true}
-                    searchPlaceholder="Search appointments by patient name, doctor..."
-                    dataSource={appointmentsData}
-                    columns={columns}
-                    rowKey="id"
-                    loading={isLoadingAppointments}
-                    onRow={(record) => ({
-                        onClick: () => handleRowClick(record),
-                        style: { cursor: 'pointer' },
-                    })}
-                    pagination={{
-                        pageSize: 10,
-                        showSizeChanger: false,
-                        showQuickJumper: false,
-                        responsive: true,
-                    }}
+                <Tabs
+                    activeKey={activeTab}
+                    onChange={setActiveTab}
+                    items={tabItems}
+                    size="large"
                 />
             </Container>
 
-            {/* Book Appointment Modal */}
+            {/* Create Appointment Modal */}
             <Modal
-                title="Book Appointment"
+                title="Create Appointment"
                 open={isModalOpen}
                 onCancel={handleCancel}
                 footer={null}
-                width={1000}
+                width={700}
                 destroyOnClose
                 styles={{
                     body: {
@@ -320,8 +567,7 @@ const Appointments = () => {
                         autoComplete="off"
                         scrollToFirstError
                     >
-                        {/* Doctor Selection Section */}
-                        <FormSectionTitle>Doctor Selection</FormSectionTitle>
+                        <FormSectionTitle>Doctor & Date Selection</FormSectionTitle>
                         <FormFieldsGrid>
                             <FormFullWidthField>
                                 <Form.Item
@@ -343,67 +589,10 @@ const Appointments = () => {
                                 </Form.Item>
                             </FormFullWidthField>
 
-                            {selectedDoctor && (
-                                <FormFullWidthField>
-                                    <DoctorPreviewCard>
-                                        <DoctorInfo>
-                                            <Descriptions column={1} size="small" bordered>
-                                                <Descriptions.Item label="Doctor Name">
-                                                    {selectedDoctor.firstName} {selectedDoctor.lastName}
-                                                </Descriptions.Item>
-                                                <Descriptions.Item label="Specialty">
-                                                    {selectedDoctor.specialization || 'N/A'}
-                                                </Descriptions.Item>
-                                                <Descriptions.Item label="Department">
-                                                    {selectedDoctor.department || 'N/A'}
-                                                </Descriptions.Item>
-                                                <Descriptions.Item label="Experience">
-                                                    {selectedDoctor.yearsOfExperience || 'N/A'} years
-                                                </Descriptions.Item>
-                                                <Descriptions.Item label="Qualification">
-                                                    {selectedDoctor.degree?.toUpperCase() || 'N/A'}
-                                                </Descriptions.Item>
-                                            </Descriptions>
-                                        </DoctorInfo>
-                                    </DoctorPreviewCard>
-                                </FormFullWidthField>
-                            )}
-
-                            <Form.Item
-                                name="preferredDoctorGender"
-                                label="Preferred Doctor Gender (Optional)"
-                            >
-                                <Select
-                                    size="large"
-                                    placeholder="Any available doctor"
-                                    options={[
-                                        { value: 'any', label: 'Any Available Doctor' },
-                                        { value: 'male', label: 'Male' },
-                                        { value: 'female', label: 'Female' },
-                                    ]}
-                                />
-                            </Form.Item>
-                        </FormFieldsGrid>
-
-                        <FormSectionDivider />
-                        <FormSectionTitle>Appointment Details</FormSectionTitle>
-                        <FormFieldsGrid>
-                            <Form.Item
-                                name="appointmentType"
-                                label="Appointment Type"
-                                rules={[{ required: true, message: 'Please select appointment type!' }]}
-                            >
-                                <Select
-                                    size="large"
-                                    placeholder="Select appointment type"
-                                    options={APPOINTMENT_TYPES}
-                                />
-                            </Form.Item>
-
                             <Form.Item
                                 name="preferredDate"
-                                label="Preferred Appointment Date"
-                                rules={[{ required: true, message: 'Please select preferred date!' }]}
+                                label="Appointment Date"
+                                rules={[{ required: true, message: 'Please select appointment date!' }]}
                             >
                                 <DatePicker
                                     $width="100%"
@@ -413,38 +602,11 @@ const Appointments = () => {
                                 />
                             </Form.Item>
 
-                            <Form.Item
-                                name="appointmentMode"
-                                label="Mode of Appointment"
-                                rules={[{ required: true, message: 'Please select appointment mode!' }]}
-                            >
-                                <Select
-                                    size="large"
-                                    placeholder="Select mode"
-                                    options={APPOINTMENT_MODES}
-                                />
-                            </Form.Item>
-
-                            <Form.Item
-                                name="clinicLocation"
-                                label="Clinic / Hospital Location"
-                            >
-                                <Select
-                                    size="large"
-                                    placeholder="Select location"
-                                    options={[
-                                        { value: 'main', label: 'Main Hospital' },
-                                        { value: 'branch1', label: 'Branch 1' },
-                                        { value: 'branch2', label: 'Branch 2' },
-                                    ]}
-                                />
-                            </Form.Item>
-
-                            {availableTimeSlots.length > 0 && (
+                            {availableTimeSlots.length > 0 ? (
                                 <FormFullWidthField>
                                     <Form.Item
                                         name="selectedTimeSlot"
-                                        label="Available Time Slots"
+                                        label="Available Time Slots (Based on Doctor Schedule)"
                                         rules={[{ required: true, message: 'Please select a time slot!' }]}
                                     >
                                         <TimeSlotGrid>
@@ -463,29 +625,26 @@ const Appointments = () => {
                                         </TimeSlotGrid>
                                     </Form.Item>
                                 </FormFullWidthField>
-                            )}
+                            ) : selectedDoctorId && preferredDate ? (
+                                <FormFullWidthField>
+                                    <Form.Item label="Available Time Slots">
+                                        <div style={{ color: theme.colors.text.secondary, padding: theme.spacing.md }}>
+                                            No available time slots for this doctor on the selected date. Please select a different date or doctor.
+                                        </div>
+                                    </Form.Item>
+                                </FormFullWidthField>
+                            ) : null}
                         </FormFieldsGrid>
 
                         <FormSectionDivider />
-                        <FormSectionTitle>Patient Personal Details</FormSectionTitle>
+                        <FormSectionTitle>Patient Information</FormSectionTitle>
                         <FormFieldsGrid>
                             <Form.Item
                                 name="patientName"
-                                label="Full Name"
-                                rules={[{ required: true, message: 'Please input full name!' }]}
+                                label="Patient Name"
+                                rules={[{ required: true, message: 'Please input patient name!' }]}
                             >
-                                <Input size="large" placeholder="Enter full name" />
-                            </Form.Item>
-
-                            <Form.Item
-                                name="patientEmail"
-                                label="Email Address"
-                                rules={[
-                                    { required: true, message: 'Please input email!' },
-                                    { type: 'email', message: 'Invalid email address!' },
-                                ]}
-                            >
-                                <Input size="large" type="email" placeholder="Enter email address" />
+                                <Input size="large" placeholder="Enter patient name" />
                             </Form.Item>
 
                             <Form.Item
@@ -494,25 +653,6 @@ const Appointments = () => {
                                 rules={[{ required: true, message: 'Please input phone number!' }]}
                             >
                                 <Input size="large" placeholder="Enter phone number" />
-                            </Form.Item>
-
-                            <Form.Item
-                                name="patientDateOfBirth"
-                                label="Date of Birth"
-                            >
-                                <DatePicker
-                                    $width="100%"
-                                    size="large"
-                                    placeholder="Select date of birth"
-                                    disabledDate={(current) => current && current > dayjs().endOf('day')}
-                                />
-                            </Form.Item>
-
-                            <Form.Item
-                                name="patientAge"
-                                label="Age"
-                            >
-                                <Input size="large" type="number" placeholder="Enter age" />
                             </Form.Item>
 
                             <Form.Item
@@ -529,216 +669,11 @@ const Appointments = () => {
 
                             <FormFullWidthField>
                                 <Form.Item
-                                    name="patientAddress"
-                                    label="Address (Optional)"
-                                >
-                                    <AntdInput.TextArea rows={2} size="large" placeholder="Enter address" />
-                                </Form.Item>
-                            </FormFullWidthField>
-                        </FormFieldsGrid>
-
-                        <FormSectionDivider />
-                        <FormSectionTitle>Medical Information</FormSectionTitle>
-                        <FormFieldsGrid>
-                            <FormFullWidthField>
-                                <Form.Item
                                     name="reasonForVisit"
                                     label="Reason for Visit"
                                     rules={[{ required: true, message: 'Please input reason for visit!' }]}
                                 >
-                                    <Input size="large" placeholder="Brief description of reason for visit" />
-                                </Form.Item>
-                            </FormFullWidthField>
-
-                            <FormFullWidthField>
-                                <Form.Item
-                                    name="symptoms"
-                                    label="Symptoms / Concerns (Optional)"
-                                >
-                                    <AntdInput.TextArea rows={3} size="large" placeholder="Describe symptoms or concerns" />
-                                </Form.Item>
-                            </FormFullWidthField>
-
-                            <FormFullWidthField>
-                                <Form.Item
-                                    name="existingConditions"
-                                    label="Existing Medical Conditions (Optional)"
-                                >
-                                    <AntdInput.TextArea rows={2} size="large" placeholder="List any existing medical conditions" />
-                                </Form.Item>
-                            </FormFullWidthField>
-
-                            <FormFullWidthField>
-                                <Form.Item
-                                    name="currentMedications"
-                                    label="Current Medications (Optional)"
-                                >
-                                    <AntdInput.TextArea rows={2} size="large" placeholder="List current medications" />
-                                </Form.Item>
-                            </FormFullWidthField>
-
-                            <Form.Item
-                                name="previousDoctor"
-                                label="Previous Doctor Visited (Optional)"
-                            >
-                                <Input size="large" placeholder="Enter previous doctor name" />
-                            </Form.Item>
-                        </FormFieldsGrid>
-
-                        <FormSectionDivider />
-                        <FormSectionTitle>Insurance / Payment</FormSectionTitle>
-                        <FormFieldsGrid>
-                            <Form.Item
-                                name="insuranceProvider"
-                                label="Insurance Provider Name (Optional)"
-                            >
-                                <Input size="large" placeholder="Enter insurance provider" />
-                            </Form.Item>
-
-                            <Form.Item
-                                name="policyNumber"
-                                label="Policy Number (Optional)"
-                            >
-                                <Input size="large" placeholder="Enter policy number" />
-                            </Form.Item>
-
-                            <Form.Item
-                                name="paymentMethod"
-                                label="Payment Method"
-                            >
-                                <Select
-                                    size="large"
-                                    placeholder="Select payment method"
-                                    options={PAYMENT_METHODS}
-                                />
-                            </Form.Item>
-                        </FormFieldsGrid>
-
-                        <FormSectionDivider />
-                        <FormSectionTitle>Attachments (Optional)</FormSectionTitle>
-                        <FormFieldsGrid>
-                            <FormFullWidthField>
-                                <Form.Item
-                                    name="medicalReports"
-                                    label="Upload Medical Reports / Prescriptions"
-                                >
-                                    <Upload
-                                        beforeUpload={() => false}
-                                        multiple
-                                        accept=".pdf,.doc,.docx,.jpg,.jpeg,.png"
-                                    >
-                                        <Button icon={<UploadOutlined />}>Upload Files</Button>
-                                    </Upload>
-                                </Form.Item>
-                            </FormFullWidthField>
-
-                            <FormFullWidthField>
-                                <Form.Item
-                                    name="medicalImages"
-                                    label="Upload Images (X-rays, scans, etc.)"
-                                >
-                                    <Upload
-                                        beforeUpload={() => false}
-                                        multiple
-                                        accept=".jpg,.jpeg,.png,.dicom"
-                                    >
-                                        <Button icon={<UploadOutlined />}>Upload Images</Button>
-                                    </Upload>
-                                </Form.Item>
-                            </FormFullWidthField>
-                        </FormFieldsGrid>
-
-                        <FormSectionDivider />
-                        <FormSectionTitle>Preferences & Notes</FormSectionTitle>
-                        <FormFieldsGrid>
-                            <Form.Item
-                                name="preferredLanguage"
-                                label="Preferred Language"
-                            >
-                                <Select
-                                    size="large"
-                                    placeholder="Select language"
-                                    options={LANGUAGES}
-                                />
-                            </Form.Item>
-
-                            <FormFullWidthField>
-                                <Form.Item
-                                    name="specialAssistance"
-                                    label="Special Assistance Requirements (Optional)"
-                                >
-                                    <AntdInput.TextArea rows={2} size="large" placeholder="Any special assistance needed" />
-                                </Form.Item>
-                            </FormFullWidthField>
-
-                            <FormFullWidthField>
-                                <Form.Item
-                                    name="additionalNotes"
-                                    label="Additional Notes for Doctor (Optional)"
-                                >
-                                    <AntdInput.TextArea rows={3} size="large" placeholder="Any additional information for the doctor" />
-                                </Form.Item>
-                            </FormFullWidthField>
-                        </FormFieldsGrid>
-
-                        <FormSectionDivider />
-                        <FormSectionTitle>Emergency Contact (Optional)</FormSectionTitle>
-                        <FormFieldsGrid>
-                            <Form.Item
-                                name="emergencyContactName"
-                                label="Contact Name"
-                            >
-                                <Input size="large" placeholder="Enter contact name" />
-                            </Form.Item>
-
-                            <Form.Item
-                                name="emergencyContactRelation"
-                                label="Relationship"
-                            >
-                                <Input size="large" placeholder="Enter relationship" />
-                            </Form.Item>
-
-                            <Form.Item
-                                name="emergencyContactPhone"
-                                label="Contact Number"
-                            >
-                                <Input size="large" placeholder="Enter contact number" />
-                            </Form.Item>
-                        </FormFieldsGrid>
-
-                        <FormSectionDivider />
-                        <FormSectionTitle>Confirmation & Consent</FormSectionTitle>
-                        <FormFieldsGrid>
-                            <FormFullWidthField>
-                                <Form.Item
-                                    name="agreeToTerms"
-                                    valuePropName="checked"
-                                    rules={[
-                                        {
-                                            validator: (_, value) =>
-                                                value ? Promise.resolve() : Promise.reject(new Error('You must agree to terms and conditions')),
-                                        },
-                                    ]}
-                                >
-                                    <Checkbox>I agree to Terms & Conditions</Checkbox>
-                                </Form.Item>
-                            </FormFullWidthField>
-
-                            <FormFullWidthField>
-                                <Form.Item
-                                    name="consentDataStorage"
-                                    valuePropName="checked"
-                                >
-                                    <Checkbox>I consent for Medical Data Storage</Checkbox>
-                                </Form.Item>
-                            </FormFullWidthField>
-
-                            <FormFullWidthField>
-                                <Form.Item
-                                    name="consentNotifications"
-                                    valuePropName="checked"
-                                >
-                                    <Checkbox>I consent to Receive Appointment Notifications</Checkbox>
+                                    <Input size="large" placeholder="Enter reason for visit" />
                                 </Form.Item>
                             </FormFullWidthField>
                         </FormFieldsGrid>
@@ -754,7 +689,7 @@ const Appointments = () => {
                                     size="large"
                                     loading={createMutation.isPending}
                                 >
-                                    Review & Submit
+                                    Create Appointment
                                 </Button>
                             </FormActionsSpace>
                         </FormActionsContainer>
@@ -762,56 +697,159 @@ const Appointments = () => {
                 </FormWrapper>
             </Modal>
 
-            {/* Appointment Summary Modal */}
+
+            {/* Doctor Schedule Modal */}
             <Modal
-                title="Appointment Summary"
-                open={isSummaryModalOpen}
-                onCancel={() => setIsSummaryModalOpen(false)}
+                title={editingSchedule ? 'Edit Doctor Schedule' : 'Create Doctor Schedule'}
+                open={isScheduleModalOpen}
+                onCancel={handleScheduleCancel}
                 footer={null}
                 width={700}
+                destroyOnClose
+                styles={{
+                    body: {
+                        padding: theme.spacing.lg,
+                        maxHeight: 'calc(100vh - 200px)',
+                        overflowY: 'auto',
+                    },
+                }}
             >
                 <FormWrapper>
-                    <Descriptions column={1} bordered>
-                        <Descriptions.Item label="Doctor">
-                            {selectedDoctor ? `${selectedDoctor.firstName} ${selectedDoctor.lastName}` : 'N/A'}
-                        </Descriptions.Item>
-                        <Descriptions.Item label="Appointment Type">
-                            {APPOINTMENT_TYPES.find((t) => t.value === form.getFieldValue('appointmentType'))?.label || 'N/A'}
-                        </Descriptions.Item>
-                        <Descriptions.Item label="Date">
-                            {form.getFieldValue('preferredDate') ? dayjs(form.getFieldValue('preferredDate')).format('DD/MM/YYYY') : 'N/A'}
-                        </Descriptions.Item>
-                        <Descriptions.Item label="Time">
-                            {form.getFieldValue('selectedTimeSlot') || 'N/A'}
-                        </Descriptions.Item>
-                        <Descriptions.Item label="Mode">
-                            {APPOINTMENT_MODES.find((m) => m.value === form.getFieldValue('appointmentMode'))?.label || 'N/A'}
-                        </Descriptions.Item>
-                        <Descriptions.Item label="Patient Name">
-                            {form.getFieldValue('patientName') || 'N/A'}
-                        </Descriptions.Item>
-                        <Descriptions.Item label="Phone">
-                            {form.getFieldValue('patientPhone') || 'N/A'}
-                        </Descriptions.Item>
-                        <Descriptions.Item label="Email">
-                            {form.getFieldValue('patientEmail') || 'N/A'}
-                        </Descriptions.Item>
-                    </Descriptions>
-                    <FormActionsContainer>
-                        <FormActionsSpace>
-                            <Button type="default" onClick={() => setIsSummaryModalOpen(false)} size="large">
-                                Back to Edit
-                            </Button>
-                            <Button
-                                type="primary"
-                                onClick={handleConfirmSubmit}
-                                size="large"
-                                loading={createMutation.isPending}
+                    <Form
+                        form={scheduleForm}
+                        layout="vertical"
+                        onFinish={handleScheduleSubmit}
+                        autoComplete="off"
+                        scrollToFirstError
+                    >
+                        <FormSectionTitle>Schedule Information</FormSectionTitle>
+                        <FormFieldsGrid>
+                            <FormFullWidthField>
+                                <Form.Item
+                                    name="doctorId"
+                                    label="Select Doctor"
+                                    rules={[{ required: true, message: 'Please select a doctor!' }]}
+                                >
+                                    <Select
+                                        size="large"
+                                        placeholder="Search and select doctor"
+                                        options={doctorOptions}
+                                        loading={isLoadingDoctors}
+                                        showSearch
+                                        filterOption={(input, option) =>
+                                            (option?.label ?? '').toLowerCase().includes(input.toLowerCase())
+                                        }
+                                    />
+                                </Form.Item>
+                            </FormFullWidthField>
+
+                            <Form.Item
+                                name="dayOfWeek"
+                                label="Day of Week"
+                                rules={[{ required: true, message: 'Please select day of week!' }]}
                             >
-                                Confirm & Submit
-                            </Button>
-                        </FormActionsSpace>
-                    </FormActionsContainer>
+                                <Select
+                                    size="large"
+                                    placeholder="Select day"
+                                    options={DAYS_OF_WEEK}
+                                />
+                            </Form.Item>
+
+                            <Form.Item
+                                name="startTime"
+                                label="Start Time"
+                                rules={[{ required: true, message: 'Please select start time!' }]}
+                            >
+                                <DatePicker
+                                    $width="100%"
+                                    size="large"
+                                    picker="time"
+                                    format="HH:mm"
+                                    placeholder="Select start time"
+                                />
+                            </Form.Item>
+
+                            <Form.Item
+                                name="endTime"
+                                label="End Time"
+                                rules={[{ required: true, message: 'Please select end time!' }]}
+                            >
+                                <DatePicker
+                                    $width="100%"
+                                    size="large"
+                                    picker="time"
+                                    format="HH:mm"
+                                    placeholder="Select end time"
+                                />
+                            </Form.Item>
+
+                            <Form.Item
+                                name="breakStartTime"
+                                label="Break Start Time (Optional)"
+                            >
+                                <DatePicker
+                                    $width="100%"
+                                    size="large"
+                                    picker="time"
+                                    format="HH:mm"
+                                    placeholder="Select break start time"
+                                />
+                            </Form.Item>
+
+                            <Form.Item
+                                name="breakEndTime"
+                                label="Break End Time (Optional)"
+                            >
+                                <DatePicker
+                                    $width="100%"
+                                    size="large"
+                                    picker="time"
+                                    format="HH:mm"
+                                    placeholder="Select break end time"
+                                />
+                            </Form.Item>
+
+                            <Form.Item
+                                name="maxAppointments"
+                                label="Max Appointments"
+                                rules={[{ required: true, message: 'Please input max appointments!' }]}
+                            >
+                                <Input size="large" type="number" placeholder="Enter max appointments" />
+                            </Form.Item>
+
+                            <Form.Item
+                                name="appointmentDuration"
+                                label="Appointment Duration (minutes)"
+                                rules={[{ required: true, message: 'Please input appointment duration!' }]}
+                            >
+                                <Input size="large" type="number" placeholder="Enter duration in minutes" />
+                            </Form.Item>
+
+                            <Form.Item
+                                name="isAvailable"
+                                valuePropName="checked"
+                                initialValue={true}
+                            >
+                                <Checkbox>Available</Checkbox>
+                            </Form.Item>
+                        </FormFieldsGrid>
+
+                        <FormActionsContainer>
+                            <FormActionsSpace>
+                                <Button type="default" onClick={handleScheduleCancel} size="large">
+                                    Cancel
+                                </Button>
+                                <Button
+                                    type="primary"
+                                    htmlType="submit"
+                                    size="large"
+                                    loading={createScheduleMutation.isPending || updateScheduleMutation.isPending}
+                                >
+                                    {editingSchedule ? 'Update Schedule' : 'Create Schedule'}
+                                </Button>
+                            </FormActionsSpace>
+                        </FormActionsContainer>
+                    </Form>
                 </FormWrapper>
             </Modal>
         </AppointmentContainer>

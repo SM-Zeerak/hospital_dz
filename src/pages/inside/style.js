@@ -254,9 +254,6 @@ export const StaffContainer = styled.div`
     }
 `;
 
-export const DoctorsContainer = styled(StaffContainer)``;
-
-export const RoomManagementContainer = styled(StaffContainer)``;
 
 export const StaffHeader = styled.div`
     display: flex;
@@ -271,9 +268,6 @@ export const StaffHeader = styled.div`
     }
 `;
 
-export const DoctorsHeader = styled(StaffHeader)``;
-
-export const RoomManagementHeader = styled(StaffHeader)``;
 
 export const StaffTitle = styled.h1`
     font-size: ${({ theme: t }) => (t?.responsive?.fontSize?.title?.default || responsive.fontSize.title.default)};
@@ -291,7 +285,6 @@ export const StaffTitle = styled.h1`
     }
 `;
 
-export const DoctorsTitle = styled(StaffTitle)``;
 
 export const ActionBar = styled.div`
     display: flex;

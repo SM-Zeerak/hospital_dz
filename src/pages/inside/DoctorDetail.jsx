@@ -3,7 +3,7 @@
 import { useLocation, useNavigate } from 'react-router-dom';
 import { Descriptions, Button } from 'antd';
 import { HiArrowLeft } from 'react-icons/hi';
-import { DoctorsContainer, DoctorsHeader, ActionBar, DetailContainer, ErrorMessage } from './style';
+import { StaffContainer, StaffHeader, ActionBar, DetailContainer, ErrorMessage } from './style';
 import { DOCTOR_DEPARTMENTS, DOCTOR_DEGREES } from './Doctors';
 import { theme } from '@theme/theme';
 
@@ -14,16 +14,16 @@ const DoctorDetail = () => {
 
     if (!doctor) {
         return (
-            <DoctorsContainer>
+            <StaffContainer>
                 <ErrorMessage>Doctor not found</ErrorMessage>
                 <Button onClick={() => navigate('/doctors')}>Back to Doctors List</Button>
-            </DoctorsContainer>
+            </StaffContainer>
         );
     }
 
     return (
-        <DoctorsContainer>
-            <DoctorsHeader>
+        <StaffContainer>
+            <StaffHeader>
                 <ActionBar>
                     <Button
                         icon={<HiArrowLeft />}
@@ -33,7 +33,7 @@ const DoctorDetail = () => {
                         Back to Doctors List
                     </Button>
                 </ActionBar>
-            </DoctorsHeader>
+            </StaffHeader>
 
             <DetailContainer>
                 <Descriptions
@@ -70,7 +70,7 @@ const DoctorDetail = () => {
                 )}
                 </Descriptions>
             </DetailContainer>
-        </DoctorsContainer>
+        </StaffContainer>
     );
 };
 

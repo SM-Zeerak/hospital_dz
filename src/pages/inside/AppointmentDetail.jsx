@@ -25,10 +25,11 @@ const AppointmentDetail = () => {
 
     const getStatusColor = (status) => {
         const colorMap = {
-            pending: 'orange',
+            scheduled: 'blue',
             confirmed: 'green',
+            pending: 'orange',
             cancelled: 'red',
-            completed: 'blue',
+            completed: 'cyan',
         };
         return colorMap[status] || 'default';
     };
@@ -62,7 +63,16 @@ const AppointmentDetail = () => {
                     >
                         <Descriptions.Item label="Status">
                             <Tag color={getStatusColor(appointment.status)}>
-                                {appointment.status?.toUpperCase() || 'PENDING'}
+                                {(() => {
+                                    const statusLabels = {
+                                        scheduled: 'SCHEDULED',
+                                        confirmed: 'CONFIRMED',
+                                        pending: 'PENDING',
+                                        cancelled: 'CANCELLED',
+                                        completed: 'COMPLETED',
+                                    };
+                                    return statusLabels[appointment.status] || appointment.status?.toUpperCase() || 'PENDING';
+                                })()}
                             </Tag>
                         </Descriptions.Item>
                         <Descriptions.Item label="Appointment ID">

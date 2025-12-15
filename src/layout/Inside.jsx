@@ -116,6 +116,11 @@ const Inside = ({ children }) => {
             label: 'Doctors',
         },
         {
+            key: '/patients',
+            icon: <HiOutlineUserGroup />,
+            label: 'Patient Management',
+        },
+        {
             key: '/rooms',
             icon: <HiOutlineHome />,
             label: 'Room Management',

@@ -13,7 +13,7 @@ export const fetchAppointments = async () => {
                     selectedTimeSlot: '10:00 AM',
                     appointmentType: 'new_visit',
                     appointmentMode: 'in_clinic',
-                    status: 'confirmed',
+                    status: 'scheduled',
                 },
                 {
                     id: '2',
@@ -23,6 +23,36 @@ export const fetchAppointments = async () => {
                     selectedTimeSlot: '2:00 PM',
                     appointmentType: 'follow_up',
                     appointmentMode: 'video_call',
+                    status: 'confirmed',
+                },
+                {
+                    id: '3',
+                    patientName: 'Ahmed Ali',
+                    doctorName: 'Dr. Sarah Khan',
+                    preferredDate: '2024-02-17',
+                    selectedTimeSlot: '11:00 AM',
+                    appointmentType: 'consultation',
+                    appointmentMode: 'in_clinic',
+                    status: 'scheduled',
+                },
+                {
+                    id: '4',
+                    patientName: 'Fatima Hassan',
+                    doctorName: 'Dr. Michael Brown',
+                    preferredDate: '2024-02-18',
+                    selectedTimeSlot: '3:00 PM',
+                    appointmentType: 'follow_up',
+                    appointmentMode: 'video_call',
+                    status: 'confirmed',
+                },
+                {
+                    id: '5',
+                    patientName: 'Mohammad Usman',
+                    doctorName: 'Dr. Emily Davis',
+                    preferredDate: '2024-02-19',
+                    selectedTimeSlot: '9:00 AM',
+                    appointmentType: 'emergency',
+                    appointmentMode: 'in_clinic',
                     status: 'pending',
                 },
             ]);
@@ -37,7 +67,9 @@ export const createAppointment = async (data) => {
             resolve({
                 id: Date.now().toString(),
                 ...data,
-                status: 'pending',
+                status: 'scheduled',
+                appointmentType: data.appointmentType || 'consultation',
+                appointmentMode: data.appointmentMode || 'in_clinic',
             });
         }, 1000);
     });
@@ -55,20 +87,79 @@ export const fetchDoctorAvailability = async (doctorId) => {
     });
 };
 
-// Mock fetch time slots - Replace with actual API call
-export const fetchTimeSlots = async (doctorId, date = null) => {
+// Helper function to get day of week from date
+const getDayOfWeek = (date) => {
+    const days = ['sunday', 'monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday'];
+    return days[new Date(date).getDay()];
+};
+
+// Helper function to generate time slots from schedule
+const generateTimeSlots = (schedule, existingAppointments = []) => {
+    if (!schedule || !schedule.isAvailable) return [];
+    
+    const slots = [];
+    const start = parseInt(schedule.startTime.split(':')[0]);
+    const end = parseInt(schedule.endTime.split(':')[0]);
+    const duration = schedule.appointmentDuration || 30; // in minutes
+    const breakStart = schedule.breakStartTime ? parseInt(schedule.breakStartTime.split(':')[0]) : null;
+    const breakEnd = schedule.breakEndTime ? parseInt(schedule.breakEndTime.split(':')[0]) : null;
+    
+    // Get booked slots for this day
+    const bookedSlots = existingAppointments
+        .filter(apt => apt.preferredDate && getDayOfWeek(apt.preferredDate) === schedule.dayOfWeek)
+        .map(apt => apt.selectedTimeSlot);
+    
+    for (let hour = start; hour < end; hour++) {
+        // Skip break time
+        if (breakStart && breakEnd && hour >= breakStart && hour < breakEnd) {
+            continue;
+        }
+        
+        const timeStr = `${hour.toString().padStart(2, '0')}:00`;
+        const isBooked = bookedSlots.includes(timeStr);
+        
+        // Check if we've reached max appointments
+        const slotsForThisHour = bookedSlots.filter(slot => slot.startsWith(`${hour.toString().padStart(2, '0')}:`)).length;
+        const maxSlotsPerHour = 60 / duration;
+        
+        if (!isBooked && slotsForThisHour < maxSlotsPerHour) {
+            const label = hour < 12 
+                ? `${hour.toString().padStart(2, '0')}:00 AM` 
+                : hour === 12 
+                    ? '12:00 PM'
+                    : `${(hour - 12).toString().padStart(2, '0')}:00 PM`;
+            
+            slots.push({
+                value: timeStr,
+                label: label,
+                available: true,
+            });
+        }
+    }
+    
+    return slots;
+};
+
+// Mock fetch time slots based on doctor schedule - Replace with actual API call
+export const fetchTimeSlots = async (doctorId, date = null, schedules = [], appointments = []) => {
     return new Promise((resolve) => {
         setTimeout(() => {
-            const slots = [
-                { value: '09:00', label: '09:00 AM' },
-                { value: '10:00', label: '10:00 AM' },
-                { value: '11:00', label: '11:00 AM' },
-                { value: '12:00', label: '12:00 PM' },
-                { value: '14:00', label: '02:00 PM' },
-                { value: '15:00', label: '03:00 PM' },
-                { value: '16:00', label: '04:00 PM' },
-                { value: '17:00', label: '05:00 PM' },
-            ];
+            if (!date) {
+                resolve([]);
+                return;
+            }
+            
+            const dayOfWeek = getDayOfWeek(date);
+            const doctorSchedule = schedules.find(
+                s => s.doctorId === doctorId && s.dayOfWeek === dayOfWeek && s.isAvailable
+            );
+            
+            if (!doctorSchedule) {
+                resolve([]);
+                return;
+            }
+            
+            const slots = generateTimeSlots(doctorSchedule, appointments);
             resolve(slots);
         }, 300);
     });

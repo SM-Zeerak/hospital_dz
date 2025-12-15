@@ -14,7 +14,7 @@ import DatePicker from '@components/ui/DatePicker';
 import FormWrapper from '@components/ui/FormWrapper';
 import Container from '@components/ui/Container';
 import AnalyticsCard from '@components/ui/analytics/AnalyticsCard';
-import { DoctorsContainer, DoctorsHeader, ActionBar, FormSectionDivider, FormSectionTitle, FormFieldsGrid, FormFullWidthField, KPICardsGrid, FormActionsContainer, FormActionsSpace } from './style';
+import { StaffContainer, StaffHeader, ActionBar, FormSectionDivider, FormSectionTitle, FormFieldsGrid, FormFullWidthField, KPICardsGrid, FormActionsContainer, FormActionsSpace } from './style';
 import { theme } from '@theme/theme';
 import { fetchDoctors } from '@services/doctors.service';
 
@@ -171,8 +171,8 @@ const Doctors = () => {
     ];
 
     return (
-        <DoctorsContainer>
-            <DoctorsHeader>
+        <StaffContainer>
+            <StaffHeader>
                 <ActionBar>
                     <Button
                         type="primary"
@@ -183,7 +183,7 @@ const Doctors = () => {
                         Create Doctor
                     </Button>
                 </ActionBar>
-            </DoctorsHeader>
+            </StaffHeader>
 
             {/* Analytics Cards */}
             <Container $marginTop={0} $marginBottom={16}>
@@ -446,7 +446,7 @@ const Doctors = () => {
                     </Form>
                 </FormWrapper>
             </Modal>
-        </DoctorsContainer>
+        </StaffContainer>
     );
 };
 

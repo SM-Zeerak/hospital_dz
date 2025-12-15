@@ -13,6 +13,8 @@ import Staff from '@modules/inside/Staff';
 import StaffDetail from '@modules/inside/StaffDetail';
 import Doctors from '@modules/inside/Doctors';
 import DoctorDetail from '@modules/inside/DoctorDetail';
+import PatientManagement from '@modules/inside/PatientManagement';
+import PatientDetail from '@modules/inside/PatientDetail';
 import RoomManagement from '@modules/inside/RoomManagement';
 import RoomDetail from '@modules/inside/RoomDetail';
 import Appointments from '@modules/inside/Appointments';
@@ -98,6 +100,30 @@ export const router = createBrowserRouter([
                 <Inside>
                     <RequireAbility can={[['read', 'Doctors']]}>
                         <DoctorDetail />
+                    </RequireAbility>
+                </Inside>
+            </RequireAuth>
+        ),
+    },
+    {
+        path: '/patients',
+        element: (
+            <RequireAuth>
+                <Inside>
+                    <RequireAbility can={[['read', 'Rooms']]}>
+                        <PatientManagement />
+                    </RequireAbility>
+                </Inside>
+            </RequireAuth>
+        ),
+    },
+    {
+        path: '/patients/:id',
+        element: (
+            <RequireAuth>
+                <Inside>
+                    <RequireAbility can={[['read', 'Rooms']]}>
+                        <PatientDetail />
                     </RequireAbility>
                 </Inside>
             </RequireAuth>

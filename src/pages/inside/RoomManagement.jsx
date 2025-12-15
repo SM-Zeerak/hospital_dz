@@ -1,7 +1,7 @@
-// Room management page with patient admission form modal
+// Room management page for managing hospital rooms
 
 import { useState, useMemo } from 'react';
-import { Form, Modal, Input as AntdInput, Tag } from 'antd';
+import { Form, Modal, Tag } from 'antd';
 import { HiPlus } from 'react-icons/hi';
 import { useNavigate } from 'react-router-dom';
 import { z } from 'zod';
@@ -10,133 +10,48 @@ import TableContainer from '@components/ui/TableContainer';
 import Button from '@components/ui/Button';
 import Input from '@components/ui/Input';
 import Select from '@components/ui/Select';
-import DatePicker from '@components/ui/DatePicker';
 import FormWrapper from '@components/ui/FormWrapper';
 import Container from '@components/ui/Container';
 import AnalyticsCard from '@components/ui/analytics/AnalyticsCard';
-import { RoomManagementContainer, RoomManagementHeader, ActionBar, FormSectionDivider, FormSectionTitle, FormFieldsGrid, FormFullWidthField, KPICardsGrid, FormActionsContainer, FormActionsSpace } from './style';
+import { StaffContainer, StaffHeader, ActionBar, FormSectionDivider, FormSectionTitle, FormFieldsGrid, FormFullWidthField, KPICardsGrid, FormActionsContainer, FormActionsSpace } from './style';
 import { theme } from '@theme/theme';
-import { fetchDoctors } from '@services/doctors.service';
+import { fetchRooms, createRoom, updateRoom, deleteRoom } from '@services/rooms.service';
 
-const admissionSchema = z.object({
-    patientName: z.string().min(1, 'Patient name is required'),
-    patientAge: z.string().min(1, 'Age is required'),
-    patientGender: z.string().min(1, 'Gender is required'),
-    patientPhone: z.string().min(10, 'Phone number must be at least 10 digits'),
-    patientAddress: z.string().min(1, 'Address is required'),
-    roomType: z.string().min(1, 'Room type is required'),
+const roomSchema = z.object({
     roomNumber: z.string().min(1, 'Room number is required'),
-    admissionDate: z.string().min(1, 'Admission date is required'),
-    admissionTime: z.string().min(1, 'Admission time is required'),
-    admissionReason: z.string().min(1, 'Admission reason is required'),
-    referredBy: z.string().min(1, 'Referred by doctor is required'),
-    advanceAmount: z.string().optional(),
-    insuranceProvider: z.string().optional(),
+    floor: z.string().min(1, 'Floor is required'),
+    type: z.string().min(1, 'Room type is required'),
+    bedQuantity: z.string().min(1, 'Bed quantity is required'),
+    bedCharges: z.string().min(1, 'Bed charges is required'),
+    bedStatus: z.string().min(1, 'Bed status is required'),
+    status: z.string().min(1, 'Status is required'),
 });
 
 export const ROOM_TYPES = [
+    { value: 'private', label: 'Private' },
+    { value: 'semi-private', label: 'Semi-Private' },
     { value: 'general', label: 'General' },
     { value: 'deluxe', label: 'Deluxe' },
-    { value: 'private', label: 'Private' },
     { value: 'icu', label: 'ICU' },
     { value: 'ward', label: 'Ward' },
 ];
 
-export const GENDER_OPTIONS = [
-    { value: 'male', label: 'Male' },
-    { value: 'female', label: 'Female' },
-    { value: 'other', label: 'Other' },
+export const ROOM_STATUSES = [
+    { value: 'available', label: 'Available' },
+    { value: 'reserved', label: 'Reserved' },
+    { value: 'under-maintenance', label: 'Under Maintenance' },
 ];
 
-// Mock data - Replace with actual API call
-const fetchRooms = async () => {
-    return new Promise((resolve) => {
-        setTimeout(() => {
-            resolve([
-                {
-                    id: '1',
-                    roomNumber: 'GM14',
-                    roomType: 'general',
-                    bedNumber: '1',
-                    status: 'occupied',
-                    patientName: 'Mahadeva',
-                    patientId: '10346',
-                    admissionDate: '2024-01-15',
-                    charges: 1500,
-                },
-                {
-                    id: '2',
-                    roomNumber: 'DLK3',
-                    roomType: 'deluxe',
-                    bedNumber: '1',
-                    status: 'available',
-                    patientName: null,
-                    patientId: null,
-                    admissionDate: null,
-                    charges: 3000,
-                },
-                {
-                    id: '3',
-                    roomNumber: 'GM15',
-                    roomType: 'general',
-                    bedNumber: '2',
-                    status: 'available',
-                    patientName: null,
-                    patientId: null,
-                    admissionDate: null,
-                    charges: 1500,
-                },
-                {
-                    id: '4',
-                    roomNumber: 'PRV1',
-                    roomType: 'private',
-                    bedNumber: '1',
-                    status: 'occupied',
-                    patientName: 'Sakamma Putil',
-                    patientId: '7040',
-                    admissionDate: '2024-01-10',
-                    charges: 5000,
-                },
-                {
-                    id: '5',
-                    roomNumber: 'ICU1',
-                    roomType: 'icu',
-                    bedNumber: '1',
-                    status: 'occupied',
-                    patientName: 'John Doe',
-                    patientId: '10001',
-                    admissionDate: '2024-01-20',
-                    charges: 8000,
-                },
-                {
-                    id: '6',
-                    roomNumber: 'WAR1',
-                    roomType: 'ward',
-                    bedNumber: '1',
-                    status: 'available',
-                    patientName: null,
-                    patientId: null,
-                    admissionDate: null,
-                    charges: 1000,
-                },
-            ]);
-        }, 500);
-    });
-};
-
-
-// Mock create admission - Replace with actual API call
-const createAdmission = async (data) => {
-    return new Promise((resolve) => {
-        setTimeout(() => {
-            resolve({ id: Date.now().toString(), ...data });
-        }, 1000);
-    });
-};
+export const BED_STATUSES = [
+    { value: 'available', label: 'Available' },
+    { value: 'reserved', label: 'Reserved' },
+    { value: 'under-maintenance', label: 'Under Maintenance' },
+];
 
 const RoomManagement = () => {
     const [form] = Form.useForm();
     const [isModalOpen, setIsModalOpen] = useState(false);
+    const [editingRoom, setEditingRoom] = useState(null);
     const navigate = useNavigate();
     const queryClient = useQueryClient();
 
@@ -145,22 +60,13 @@ const RoomManagement = () => {
         queryFn: fetchRooms,
     });
 
-    const { data: doctorsData = [], isLoading: isLoadingDoctors } = useQuery({
-        queryKey: ['doctors'],
-        queryFn: fetchDoctors,
-    });
-
     // Calculate statistics for analytics cards
     const roomStats = useMemo(() => {
         const total = roomsData.length;
-        const occupied = roomsData.filter((room) => room.status === 'occupied').length;
         const available = roomsData.filter((room) => room.status === 'available').length;
-        const byType = roomsData.reduce((acc, room) => {
-            acc[room.roomType] = (acc[room.roomType] || 0) + 1;
-            return acc;
-        }, {});
+        const reserved = roomsData.filter((room) => room.status === 'reserved').length;
+        const underMaintenance = roomsData.filter((room) => room.status === 'under-maintenance').length;
         
-        // Sample chart data for analytics cards
         const sampleChartData = [
             { grey: 60, red: 40 },
             { grey: 70, red: 30 },
@@ -172,50 +78,48 @@ const RoomManagement = () => {
 
         return {
             total,
-            occupied,
             available,
-            byType,
+            reserved,
+            underMaintenance,
             chartData: sampleChartData,
         };
     }, [roomsData]);
 
-    // Get available rooms for selected room type
-    const getAvailableRooms = (roomType) => {
-        return roomsData
-            .filter((room) => room.roomType === roomType && room.status === 'available')
-            .map((room) => ({
-                value: room.roomNumber,
-                label: `${room.roomNumber} (Bed ${room.bedNumber}) - Rs. ${room.charges}/day`,
-            }));
-    };
-
-    // Format doctors for dropdown
-    const doctorOptions = useMemo(() => {
-        return doctorsData.map((doctor) => ({
-            value: doctor.id,
-            label: `${doctor.firstName} ${doctor.lastName}${doctor.specialization ? ` - ${doctor.specialization}` : ''}`,
-        }));
-    }, [doctorsData]);
-
     const createMutation = useMutation({
-        mutationFn: createAdmission,
+        mutationFn: createRoom,
         onSuccess: () => {
             queryClient.invalidateQueries({ queryKey: ['rooms'] });
             setIsModalOpen(false);
             form.resetFields();
+            setEditingRoom(null);
+        },
+    });
+
+    const updateMutation = useMutation({
+        mutationFn: ({ id, data }) => updateRoom(id, data),
+        onSuccess: () => {
+            queryClient.invalidateQueries({ queryKey: ['rooms'] });
+            setIsModalOpen(false);
+            form.resetFields();
+            setEditingRoom(null);
+        },
+    });
+
+    const deleteMutation = useMutation({
+        mutationFn: deleteRoom,
+        onSuccess: () => {
+            queryClient.invalidateQueries({ queryKey: ['rooms'] });
         },
     });
 
     const handleSubmit = async (values) => {
         try {
-            // Format date and time if they are dayjs objects
-            const formattedValues = {
-                ...values,
-                admissionDate: values.admissionDate?.format ? values.admissionDate.format('YYYY-MM-DD') : values.admissionDate,
-                admissionTime: values.admissionTime?.format ? values.admissionTime.format('HH:mm') : values.admissionTime,
-            };
-            const validated = admissionSchema.parse(formattedValues);
-            createMutation.mutate(validated);
+            const validated = roomSchema.parse(values);
+            if (editingRoom) {
+                updateMutation.mutate({ id: editingRoom.id, data: validated });
+            } else {
+                createMutation.mutate(validated);
+            }
         } catch (error) {
             if (error instanceof z.ZodError) {
                 const fieldErrors = {};
@@ -230,13 +134,48 @@ const RoomManagement = () => {
     const handleCancel = () => {
         setIsModalOpen(false);
         form.resetFields();
+        setEditingRoom(null);
     };
 
-    // Watch room type to update available rooms
-    const selectedRoomType = Form.useWatch('roomType', form);
+    const handleEdit = (record) => {
+        setEditingRoom(record);
+        form.setFieldsValue({
+            roomNumber: record.roomNumber,
+            floor: record.floor,
+            type: record.type,
+            bedQuantity: record.bedQuantity.toString(),
+            bedCharges: record.bedCharges.toString(),
+            bedStatus: record.bedStatus,
+            status: record.status,
+        });
+        setIsModalOpen(true);
+    };
+
+    const handleDelete = (id) => {
+        Modal.confirm({
+            title: 'Delete Room',
+            content: 'Are you sure you want to delete this room?',
+            onOk: () => {
+                deleteMutation.mutate(id);
+            },
+        });
+    };
 
     const handleRowClick = (record) => {
         navigate(`/rooms/${record.id}`, { state: { room: record } });
+    };
+
+    const getStatusColor = (status) => {
+        switch (status) {
+            case 'available':
+                return 'green';
+            case 'reserved':
+                return 'orange';
+            case 'under-maintenance':
+                return 'red';
+            default:
+                return 'default';
+        }
     };
 
     const columns = [
@@ -246,16 +185,40 @@ const RoomManagement = () => {
             key: 'roomNumber',
         },
         {
-            title: 'Room Type',
-            dataIndex: 'roomType',
-            key: 'roomType',
+            title: 'Floor',
+            dataIndex: 'floor',
+            key: 'floor',
+            responsive: ['md'],
+        },
+        {
+            title: 'Type',
+            dataIndex: 'type',
+            key: 'type',
             render: (type) => ROOM_TYPES.find((r) => r.value === type)?.label || type,
             responsive: ['md'],
         },
         {
-            title: 'Bed Number',
-            dataIndex: 'bedNumber',
-            key: 'bedNumber',
+            title: 'Bed Quantity',
+            dataIndex: 'bedQuantity',
+            key: 'bedQuantity',
+            responsive: ['lg'],
+        },
+        {
+            title: 'Bed Charges',
+            dataIndex: 'bedCharges',
+            key: 'bedCharges',
+            render: (charges) => `Rs. ${charges}`,
+            responsive: ['lg'],
+        },
+        {
+            title: 'Bed Status',
+            dataIndex: 'bedStatus',
+            key: 'bedStatus',
+            render: (status) => {
+                const color = getStatusColor(status);
+                const text = BED_STATUSES.find((s) => s.value === status)?.label || status;
+                return <Tag color={color}>{text}</Tag>;
+            },
             responsive: ['md'],
         },
         {
@@ -263,41 +226,31 @@ const RoomManagement = () => {
             dataIndex: 'status',
             key: 'status',
             render: (status) => {
-                const color = status === 'occupied' ? 'red' : 'green';
-                const text = status === 'occupied' ? 'Occupied' : 'Available';
+                const color = getStatusColor(status);
+                const text = ROOM_STATUSES.find((s) => s.value === status)?.label || status;
                 return <Tag color={color}>{text}</Tag>;
             },
-        },
-        {
-            title: 'Patient Name',
-            dataIndex: 'patientName',
-            key: 'patientName',
-            render: (name) => name || 'N/A',
-            responsive: ['lg'],
-        },
-        {
-            title: 'Charges/Day',
-            dataIndex: 'charges',
-            key: 'charges',
-            render: (charges) => `Rs. ${charges}`,
-            responsive: ['lg'],
         },
     ];
 
     return (
-        <RoomManagementContainer>
-            <RoomManagementHeader>
+        <StaffContainer>
+            <StaffHeader>
                 <ActionBar>
                     <Button
                         type="primary"
                         icon={<HiPlus />}
-                        onClick={() => setIsModalOpen(true)}
+                        onClick={() => {
+                            setEditingRoom(null);
+                            form.resetFields();
+                            setIsModalOpen(true);
+                        }}
                         size="large"
                     >
-                        Admit Patient
+                        Add Room
                     </Button>
                 </ActionBar>
-            </RoomManagementHeader>
+            </StaffHeader>
 
             {/* Analytics Cards */}
             <Container $marginTop={0} $marginBottom={16}>
@@ -314,36 +267,36 @@ const RoomManagement = () => {
                         chartData={roomStats.chartData}
                     />
                     <AnalyticsCard
-                        title="Occupied"
-                        value={roomStats.occupied.toString()}
-                        change={{
-                            value: '+5.1%',
-                            isPositive: true,
-                            text: 'vs last month'
-                        }}
-                        icon="🛏️"
-                        chartData={roomStats.chartData}
-                    />
-                    <AnalyticsCard
                         title="Available"
                         value={roomStats.available.toString()}
                         change={{
-                            value: '-2.3%',
-                            isPositive: false,
+                            value: '+5.1%',
+                            isPositive: true,
                             text: 'vs last month'
                         }}
                         icon="✅"
                         chartData={roomStats.chartData}
                     />
                     <AnalyticsCard
-                        title="Occupancy Rate"
-                        value={`${Math.round((roomStats.occupied / roomStats.total) * 100)}%`}
+                        title="Reserved"
+                        value={roomStats.reserved.toString()}
                         change={{
-                            value: '+3.8%',
-                            isPositive: true,
+                            value: '-2.3%',
+                            isPositive: false,
                             text: 'vs last month'
                         }}
-                        icon="📊"
+                        icon="🔒"
+                        chartData={roomStats.chartData}
+                    />
+                    <AnalyticsCard
+                        title="Under Maintenance"
+                        value={roomStats.underMaintenance.toString()}
+                        change={{
+                            value: '+1.2%',
+                            isPositive: false,
+                            text: 'vs last month'
+                        }}
+                        icon="🔧"
                         chartData={roomStats.chartData}
                     />
                 </KPICardsGrid>
@@ -353,7 +306,7 @@ const RoomManagement = () => {
                 <TableContainer
                     title="Room Management"
                     showSearch={true}
-                    searchPlaceholder="Search rooms by number, type, patient name..."
+                    searchPlaceholder="Search rooms by number, floor, type..."
                     dataSource={roomsData}
                     columns={columns}
                     rowKey="id"
@@ -372,11 +325,11 @@ const RoomManagement = () => {
             </Container>
 
             <Modal
-                title="Patient Admission"
+                title={editingRoom ? 'Edit Room' : 'Add Room'}
                 open={isModalOpen}
                 onCancel={handleCancel}
                 footer={null}
-                width={900}
+                width={700}
                 destroyOnClose
                 styles={{
                     body: {
@@ -394,60 +347,26 @@ const RoomManagement = () => {
                         autoComplete="off"
                         scrollToFirstError
                     >
-                        <FormSectionTitle>Patient Information</FormSectionTitle>
+                        <FormSectionTitle>Room Information</FormSectionTitle>
                         <FormFieldsGrid>
                             <Form.Item
-                                name="patientName"
-                                label="Patient Name"
-                                rules={[{ required: true, message: 'Please input patient name!' }]}
+                                name="roomNumber"
+                                label="Room Number"
+                                rules={[{ required: true, message: 'Please input room number!' }]}
                             >
-                                <Input size="large" placeholder="Enter patient name" />
+                                <Input size="large" placeholder="Enter room number" />
                             </Form.Item>
 
                             <Form.Item
-                                name="patientAge"
-                                label="Age"
-                                rules={[{ required: true, message: 'Please input age!' }]}
+                                name="floor"
+                                label="Floor"
+                                rules={[{ required: true, message: 'Please input floor!' }]}
                             >
-                                <Input size="large" type="number" placeholder="Enter age" />
+                                <Input size="large" placeholder="Enter floor number" />
                             </Form.Item>
 
                             <Form.Item
-                                name="patientGender"
-                                label="Gender"
-                                rules={[{ required: true, message: 'Please select gender!' }]}
-                            >
-                                <Select
-                                    size="large"
-                                    placeholder="Select gender"
-                                    options={GENDER_OPTIONS}
-                                />
-                            </Form.Item>
-
-                            <Form.Item
-                                name="patientPhone"
-                                label="Phone Number"
-                                rules={[{ required: true, message: 'Please input phone number!' }]}
-                            >
-                                <Input size="large" placeholder="Enter phone number" />
-                            </Form.Item>
-
-                            <FormFullWidthField>
-                                <Form.Item
-                                    name="patientAddress"
-                                    label="Address"
-                                    rules={[{ required: true, message: 'Please input address!' }]}
-                                >
-                                    <AntdInput.TextArea rows={2} size="large" placeholder="Enter address" />
-                                </Form.Item>
-                            </FormFullWidthField>
-                        </FormFieldsGrid>
-
-                        <FormSectionDivider />
-                        <FormSectionTitle>Admission Details</FormSectionTitle>
-                        <FormFieldsGrid>
-                            <Form.Item
-                                name="roomType"
+                                name="type"
                                 label="Room Type"
                                 rules={[{ required: true, message: 'Please select room type!' }]}
                             >
@@ -459,82 +378,43 @@ const RoomManagement = () => {
                             </Form.Item>
 
                             <Form.Item
-                                name="roomNumber"
-                                label="Room Number"
-                                rules={[{ required: true, message: 'Please select room number!' }]}
+                                name="bedQuantity"
+                                label="Bed Quantity"
+                                rules={[{ required: true, message: 'Please input bed quantity!' }]}
+                            >
+                                <Input size="large" type="number" placeholder="Enter bed quantity" />
+                            </Form.Item>
+
+                            <Form.Item
+                                name="bedCharges"
+                                label="Bed Charges (Rs.)"
+                                rules={[{ required: true, message: 'Please input bed charges!' }]}
+                            >
+                                <Input size="large" type="number" placeholder="Enter bed charges" />
+                            </Form.Item>
+
+                            <Form.Item
+                                name="bedStatus"
+                                label="Bed Status"
+                                rules={[{ required: true, message: 'Please select bed status!' }]}
                             >
                                 <Select
                                     size="large"
-                                    placeholder="Select room number"
-                                    options={selectedRoomType ? getAvailableRooms(selectedRoomType) : []}
-                                    disabled={!selectedRoomType}
+                                    placeholder="Select bed status"
+                                    options={BED_STATUSES}
                                 />
                             </Form.Item>
 
                             <Form.Item
-                                name="admissionDate"
-                                label="Admission Date"
-                                rules={[{ required: true, message: 'Please select admission date!' }]}
-                            >
-                                <DatePicker $width="100%" size="large" placeholder="Select admission date" />
-                            </Form.Item>
-
-                            <Form.Item
-                                name="admissionTime"
-                                label="Admission Time"
-                                rules={[{ required: true, message: 'Please select admission time!' }]}
-                            >
-                                <DatePicker
-                                    $width="100%"
-                                    size="large"
-                                    picker="time"
-                                    format="HH:mm"
-                                    placeholder="Select admission time"
-                                    showNow={false}
-                                />
-                            </Form.Item>
-
-                            <FormFullWidthField>
-                                <Form.Item
-                                    name="admissionReason"
-                                    label="Admission Reason"
-                                    rules={[{ required: true, message: 'Please input admission reason!' }]}
-                                >
-                                    <Input size="large" placeholder="Enter admission reason (e.g., URS, Surgery, etc.)" />
-                                </Form.Item>
-                            </FormFullWidthField>
-
-                            <Form.Item
-                                name="referredBy"
-                                label="Referred By Doctor"
-                                rules={[{ required: true, message: 'Please select referring doctor!' }]}
+                                name="status"
+                                label="Room Status"
+                                rules={[{ required: true, message: 'Please select room status!' }]}
                             >
                                 <Select
                                     size="large"
-                                    placeholder="Select doctor"
-                                    options={doctorOptions}
-                                    loading={isLoadingDoctors}
-                                    showSearch
-                                    filterOption={(input, option) =>
-                                        (option?.label ?? '').toLowerCase().includes(input.toLowerCase())
-                                    }
+                                    placeholder="Select room status"
+                                    options={ROOM_STATUSES}
                                 />
-                            </Form.Item>
-
-                            <Form.Item
-                                name="advanceAmount"
-                                label="Advance Amount"
-                                tooltip="Optional field"
-                            >
-                                <Input size="large" type="number" placeholder="Enter advance amount" />
-                            </Form.Item>
-
-                            <Form.Item
-                                name="insuranceProvider"
-                                label="Insurance Provider"
-                                tooltip="Optional field"
-                            >
-                                <Input size="large" placeholder="Enter insurance provider" />
                             </Form.Item>
                         </FormFieldsGrid>
 
@@ -547,18 +427,17 @@ const RoomManagement = () => {
                                     type="primary"
                                     htmlType="submit"
                                     size="large"
-                                    loading={createMutation.isPending}
+                                    loading={createMutation.isPending || updateMutation.isPending}
                                 >
-                                    Admit Patient
+                                    {editingRoom ? 'Update Room' : 'Add Room'}
                                 </Button>
                             </FormActionsSpace>
                         </FormActionsContainer>
                     </Form>
                 </FormWrapper>
             </Modal>
-        </RoomManagementContainer>
+        </StaffContainer>
     );
 };
 
 export default RoomManagement;
-
