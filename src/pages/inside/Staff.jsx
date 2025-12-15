@@ -1,7 +1,7 @@
 // Staff management page with table and create modal
 
 import { useState, useMemo } from 'react';
-import { Form, Modal, Space, Input as AntdInput } from 'antd';
+import { Form, Modal, Input as AntdInput } from 'antd';
 import { HiPlus } from 'react-icons/hi';
 import { useNavigate } from 'react-router-dom';
 import { z } from 'zod';
@@ -14,7 +14,8 @@ import DatePicker from '@components/ui/DatePicker';
 import FormWrapper from '@components/ui/FormWrapper';
 import Container from '@components/ui/Container';
 import AnalyticsCard from '@components/ui/analytics/AnalyticsCard';
-import { StaffContainer, StaffHeader, ActionBar, FormSectionDivider, FormSectionTitle, FormFieldsGrid, FormFullWidthField, KPICardsGrid } from './style';
+import { StaffContainer, StaffHeader, ActionBar, FormSectionDivider, FormSectionTitle, FormFieldsGrid, FormFullWidthField, KPICardsGrid, FormActionsContainer, FormActionsSpace } from './style';
+import { theme } from '@theme/theme';
 
 const staffSchema = z.object({
     email: z.string().email('Invalid email address'),
@@ -34,7 +35,7 @@ const staffSchema = z.object({
     previousPosition: z.string().optional(),
 });
 
-const STAFF_ROLES = [
+export const STAFF_ROLES = [
     { value: 'nurse', label: 'Nurse' },
     { value: 'admin', label: 'Admin' },
     { value: 'receptionist', label: 'Receptionist' },
@@ -43,7 +44,7 @@ const STAFF_ROLES = [
     { value: 'other', label: 'Other' },
 ];
 
-const STAFF_DEPARTMENTS = [
+export const STAFF_DEPARTMENTS = [
     { value: 'nursing', label: 'Nursing' },
     { value: 'administration', label: 'Administration' },
     { value: 'pharmacy', label: 'Pharmacy' },
@@ -54,7 +55,7 @@ const STAFF_DEPARTMENTS = [
     { value: 'other', label: 'Other' },
 ];
 
-const DEGREES = [
+export const DEGREES = [
     { value: 'diploma', label: 'Diploma' },
     { value: 'bachelor', label: 'Bachelor\'s Degree' },
     { value: 'master', label: 'Master\'s Degree' },
@@ -221,20 +222,20 @@ const Staff = () => {
         },
     ];
 
-        return (
-            <StaffContainer>
-                <StaffHeader>
-                    <ActionBar>
-                        <Button
-                            type="primary"
-                            icon={<HiPlus />}
-                            onClick={() => setIsModalOpen(true)}
-                            size="large"
-                        >
-                            Create Staff
-                        </Button>
-                    </ActionBar>
-                </StaffHeader>
+    return (
+        <StaffContainer>
+            <StaffHeader>
+                <ActionBar>
+                    <Button
+                        type="primary"
+                        icon={<HiPlus />}
+                        onClick={() => setIsModalOpen(true)}
+                        size="large"
+                    >
+                        Create Staff
+                    </Button>
+                </ActionBar>
+            </StaffHeader>
 
             {/* Analytics Cards */}
             <Container $marginTop={0} $marginBottom={16}>
@@ -317,7 +318,7 @@ const Staff = () => {
                 destroyOnClose
                 styles={{
                     body: {
-                        padding: '24px',
+                        padding: theme.spacing.lg,
                         maxHeight: 'calc(100vh - 200px)',
                         overflowY: 'auto',
                     },
@@ -483,8 +484,8 @@ const Staff = () => {
                             </FormFullWidthField>
                         </FormFieldsGrid>
 
-                        <Form.Item style={{ marginTop: 32, marginBottom: 0 }}>
-                            <Space style={{ width: '100%', justifyContent: 'flex-end' }}>
+                        <FormActionsContainer>
+                            <FormActionsSpace>
                                 <Button type="default" onClick={handleCancel} size="large">
                                     Cancel
                                 </Button>
@@ -496,8 +497,8 @@ const Staff = () => {
                                 >
                                     Create Staff
                                 </Button>
-                            </Space>
-                        </Form.Item>
+                            </FormActionsSpace>
+                        </FormActionsContainer>
                     </Form>
                 </FormWrapper>
             </Modal>

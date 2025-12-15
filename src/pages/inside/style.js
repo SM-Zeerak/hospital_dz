@@ -1,6 +1,7 @@
 // Styled components for Dashboard page
 
 import styled from 'styled-components';
+import { Card, Button as AntdButton } from 'antd';
 import { theme, responsive } from '@theme/theme';
 
 const defaultTheme = theme;
@@ -255,6 +256,8 @@ export const StaffContainer = styled.div`
 
 export const DoctorsContainer = styled(StaffContainer)``;
 
+export const RoomManagementContainer = styled(StaffContainer)``;
+
 export const StaffHeader = styled.div`
     display: flex;
     justify-content: flex-end;
@@ -269,6 +272,8 @@ export const StaffHeader = styled.div`
 `;
 
 export const DoctorsHeader = styled(StaffHeader)``;
+
+export const RoomManagementHeader = styled(StaffHeader)``;
 
 export const StaffTitle = styled.h1`
     font-size: ${({ theme: t }) => (t?.responsive?.fontSize?.title?.default || responsive.fontSize.title.default)};
@@ -288,20 +293,20 @@ export const StaffTitle = styled.h1`
 
 export const DoctorsTitle = styled(StaffTitle)``;
 
-    export const ActionBar = styled.div`
-        display: flex;
-        gap: ${({ theme: t }) => (t?.spacing?.lg || defaultTheme.spacing.lg)};
-        margin: ${({ theme: t }) => (t?.spacing?.md || defaultTheme.spacing.md)};
+export const ActionBar = styled.div`
+    display: flex;
+    gap: ${({ theme: t }) => (t?.spacing?.lg || defaultTheme.spacing.lg)};
+    margin: ${({ theme: t }) => (t?.spacing?.md || defaultTheme.spacing.md)};
 
-        @media (max-width: ${({ theme: t }) => t?.breakpoints?.sm || defaultTheme.breakpoints.sm}) {
-            width: 100%;
-            margin: 0;
-            
-            button {
-                flex: 1;
-            }
+    @media (max-width: ${({ theme: t }) => t?.breakpoints?.sm || defaultTheme.breakpoints.sm}) {
+        width: 100%;
+        margin: 0;
+        
+        button {
+            flex: 1;
         }
-    `;
+    }
+`;
 
 // Modal form styles
 export const FormSectionDivider = styled.div`
@@ -338,5 +343,127 @@ export const FormFullWidthField = styled.div`
     grid-column: 1 / -1;
 `;
 
+// Detail page styles
+export const DetailContainer = styled.div`
+    background: ${({ theme: t }) => (t?.colors?.background?.default || defaultTheme.colors.background.default)};
+    padding: ${({ theme: t }) => (t?.spacing?.lg || defaultTheme.spacing.lg)};
+    border-radius: ${({ theme: t }) => (t?.borderRadius?.md || defaultTheme.borderRadius.md)};
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.06);
+`;
 
+export const ErrorMessage = styled.div`
+    color: ${({ theme: t }) => (t?.colors?.text?.primary || defaultTheme.colors.text.primary)};
+    font-size: ${({ theme: t }) => (t?.responsive?.fontSize?.body?.default || responsive.fontSize.body.default)};
+    font-family: "Montserrat Alternates", sans-serif;
+    margin-bottom: ${({ theme: t }) => (t?.spacing?.md || defaultTheme.spacing.md)};
+`;
+
+export const FormActionsContainer = styled.div`
+    margin-top: ${({ theme: t }) => (t?.spacing?.xl || defaultTheme.spacing.xl)};
+    margin-bottom: 0;
+    display: flex;
+    justify-content: flex-end;
+    width: 100%;
+`;
+
+export const FormActionsSpace = styled.div`
+    display: flex;
+    gap: ${({ theme: t }) => (t?.spacing?.md || defaultTheme.spacing.md)};
+    width: 100%;
+    justify-content: flex-end;
+    align-items: center;
+`;
+
+// Billing styles
+export const BillingActionsContainer = styled.div`
+    margin-bottom: ${({ theme: t }) => (t?.spacing?.md || defaultTheme.spacing.md)};
+`;
+
+export const BillSummaryContainer = styled.div`
+    display: flex;
+    justify-content: space-between;
+    margin-top: ${({ theme: t }) => (t?.spacing?.lg || defaultTheme.spacing.lg)};
+
+    @media (max-width: ${({ theme: t }) => t?.breakpoints?.sm || defaultTheme.breakpoints.sm}) {
+        flex-direction: column;
+        gap: ${({ theme: t }) => (t?.spacing?.md || defaultTheme.spacing.md)};
+    }
+`;
+
+export const BillSummaryLeft = styled.div`
+    display: flex;
+    flex-direction: column;
+    gap: ${({ theme: t }) => (t?.spacing?.xs || defaultTheme.spacing.xs)};
+`;
+
+export const BillSummaryRight = styled.div`
+    text-align: right;
+
+    @media (max-width: ${({ theme: t }) => t?.breakpoints?.sm || defaultTheme.breakpoints.sm}) {
+        text-align: left;
+    }
+`;
+
+export const BillSummaryText = styled.div`
+    color: ${({ theme: t }) => (t?.colors?.text?.primary || defaultTheme.colors.text.primary)};
+    font-size: ${({ theme: t }) => (t?.responsive?.fontSize?.body?.default || responsive.fontSize.body.default)};
+    font-family: "Montserrat Alternates", sans-serif;
+    margin: 0;
+`;
+
+export const BillSummaryNet = styled.div`
+    color: ${({ theme: t }) => (t?.colors?.text?.primary || defaultTheme.colors.text.primary)};
+    font-size: ${({ theme: t }) => (t?.responsive?.fontSize?.title?.mobile || responsive.fontSize.title.mobile)};
+    font-weight: 600;
+    font-family: "Montserrat Alternates", sans-serif;
+    margin: 0;
+`;
+
+// Appointment styles
+export const AppointmentContainer = styled.div`
+    width: 100%;
+    height: 100%;
+    max-width: 100%;
+    background-color: ${({ theme: t }) => (t?.colors?.background?.light || defaultTheme.colors.background.light)};
+    min-height: 100vh;
+    box-sizing: border-box;
+    position: relative;
+    padding: ${({ theme: t }) => (t?.spacing?.xl || defaultTheme.spacing.xl)} ${({ theme: t }) => (t?.spacing?.lg || defaultTheme.spacing.lg)};
+
+    @media (max-width: ${({ theme: t }) => t?.breakpoints?.sm || defaultTheme.breakpoints.sm}) {
+        padding: ${({ theme: t }) => (t?.spacing?.lg || defaultTheme.spacing.lg)} ${({ theme: t }) => (t?.spacing?.md || defaultTheme.spacing.md)};
+    }
+`;
+
+export const AppointmentHeader = styled.div`
+    margin-bottom: ${({ theme: t }) => (t?.spacing?.lg || defaultTheme.spacing.lg)};
+`;
+
+export const DoctorPreviewCard = styled(Card)`
+    margin-top: ${({ theme: t }) => (t?.spacing?.md || defaultTheme.spacing.md)};
+    background: ${({ theme: t }) => (t?.colors?.background?.default || defaultTheme.colors.background.default)};
+    border: 1px solid ${({ theme: t }) => (t?.colors?.border || defaultTheme.colors.border)};
+    border-radius: ${({ theme: t }) => (t?.borderRadius?.md || defaultTheme.borderRadius.md)};
+`;
+
+export const DoctorInfo = styled.div`
+    width: 100%;
+`;
+
+export const TimeSlotGrid = styled.div`
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(120px, 1fr));
+    gap: ${({ theme: t }) => (t?.spacing?.sm || defaultTheme.spacing.sm)};
+    margin-top: ${({ theme: t }) => (t?.spacing?.sm || defaultTheme.spacing.sm)};
+
+    @media (max-width: ${({ theme: t }) => t?.breakpoints?.sm || defaultTheme.breakpoints.sm}) {
+        grid-template-columns: repeat(auto-fill, minmax(100px, 1fr));
+        gap: ${({ theme: t }) => (t?.spacing?.xs || defaultTheme.spacing.xs)};
+    }
+`;
+
+export const TimeSlotButton = styled(AntdButton)`
+    width: 100%;
+    min-width: 100px;
+`;
 

@@ -13,6 +13,8 @@ import {
     HiMenu,
     HiOutlineUserGroup,
     HiOutlineUserCircle,
+    HiOutlineHome,
+    HiOutlineCalendar,
 } from 'react-icons/hi';
 import { MdPalette } from 'react-icons/md';
 import { useUIStore } from '@stores/ui.store';
@@ -112,6 +114,16 @@ const Inside = ({ children }) => {
             key: '/doctors',
             icon: <HiOutlineUserCircle />,
             label: 'Doctors',
+        },
+        {
+            key: '/rooms',
+            icon: <HiOutlineHome />,
+            label: 'Room Management',
+        },
+        {
+            key: '/appointments',
+            icon: <HiOutlineCalendar />,
+            label: 'Appointments',
         },
     ];
 

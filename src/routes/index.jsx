@@ -9,10 +9,14 @@ import Login from '@modules/outside/auth/Login';
 import NotFound from '@modules/outside/common/NotFound';
 import NotAuthorized from '@modules/outside/common/NotAuthorized';
 import Dashboard from '@modules/inside/Dashboard';
-import Staff from '@pages/inside/Staff';
-import StaffDetail from '@pages/inside/StaffDetail';
-import Doctors from '@pages/inside/Doctors';
-import DoctorDetail from '@pages/inside/DoctorDetail';
+import Staff from '@modules/inside/Staff';
+import StaffDetail from '@modules/inside/StaffDetail';
+import Doctors from '@modules/inside/Doctors';
+import DoctorDetail from '@modules/inside/DoctorDetail';
+import RoomManagement from '@modules/inside/RoomManagement';
+import RoomDetail from '@modules/inside/RoomDetail';
+import Appointments from '@modules/inside/Appointments';
+import AppointmentDetail from '@modules/inside/AppointmentDetail';
 
 export const router = createBrowserRouter([
     {
@@ -94,6 +98,54 @@ export const router = createBrowserRouter([
                 <Inside>
                     <RequireAbility can={[['read', 'Doctors']]}>
                         <DoctorDetail />
+                    </RequireAbility>
+                </Inside>
+            </RequireAuth>
+        ),
+    },
+    {
+        path: '/rooms',
+        element: (
+            <RequireAuth>
+                <Inside>
+                    <RequireAbility can={[['read', 'Rooms']]}>
+                        <RoomManagement />
+                    </RequireAbility>
+                </Inside>
+            </RequireAuth>
+        ),
+    },
+    {
+        path: '/rooms/:id',
+        element: (
+            <RequireAuth>
+                <Inside>
+                    <RequireAbility can={[['read', 'Rooms']]}>
+                        <RoomDetail />
+                    </RequireAbility>
+                </Inside>
+            </RequireAuth>
+        ),
+    },
+    {
+        path: '/appointments',
+        element: (
+            <RequireAuth>
+                <Inside>
+                    <RequireAbility can={[['read', 'Appointments']]}>
+                        <Appointments />
+                    </RequireAbility>
+                </Inside>
+            </RequireAuth>
+        ),
+    },
+    {
+        path: '/appointments/:id',
+        element: (
+            <RequireAuth>
+                <Inside>
+                    <RequireAbility can={[['read', 'Appointments']]}>
+                        <AppointmentDetail />
                     </RequireAbility>
                 </Inside>
             </RequireAuth>

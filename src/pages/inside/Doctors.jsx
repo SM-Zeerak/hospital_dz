@@ -1,7 +1,7 @@
 // Doctors management page with table and create modal
 
 import { useState, useMemo } from 'react';
-import { Form, Modal, Space, Input as AntdInput } from 'antd';
+import { Form, Modal, Input as AntdInput } from 'antd';
 import { HiPlus } from 'react-icons/hi';
 import { useNavigate } from 'react-router-dom';
 import { z } from 'zod';
@@ -14,7 +14,9 @@ import DatePicker from '@components/ui/DatePicker';
 import FormWrapper from '@components/ui/FormWrapper';
 import Container from '@components/ui/Container';
 import AnalyticsCard from '@components/ui/analytics/AnalyticsCard';
-import { DoctorsContainer, DoctorsHeader, ActionBar, FormSectionDivider, FormSectionTitle, FormFieldsGrid, FormFullWidthField, KPICardsGrid } from './style';
+import { DoctorsContainer, DoctorsHeader, ActionBar, FormSectionDivider, FormSectionTitle, FormFieldsGrid, FormFullWidthField, KPICardsGrid, FormActionsContainer, FormActionsSpace } from './style';
+import { theme } from '@theme/theme';
+import { fetchDoctors } from '@services/doctors.service';
 
 const doctorSchema = z.object({
     email: z.string().email('Invalid email address'),
@@ -34,7 +36,7 @@ const doctorSchema = z.object({
     previousHospital: z.string().optional(),
 });
 
-const DOCTOR_DEPARTMENTS = [
+export const DOCTOR_DEPARTMENTS = [
     { value: 'cardiology', label: 'Cardiology' },
     { value: 'neurology', label: 'Neurology' },
     { value: 'orthopedics', label: 'Orthopedics' },
@@ -47,7 +49,7 @@ const DOCTOR_DEPARTMENTS = [
     { value: 'other', label: 'Other' },
 ];
 
-const DEGREES = [
+export const DOCTOR_DEGREES = [
     { value: 'mbbs', label: 'MBBS' },
     { value: 'md', label: 'MD' },
     { value: 'ms', label: 'MS' },
@@ -56,48 +58,6 @@ const DEGREES = [
     { value: 'phd', label: 'PhD' },
 ];
 
-// Mock data - Replace with actual API call
-const fetchDoctors = async () => {
-    return new Promise((resolve) => {
-        setTimeout(() => {
-            resolve([
-                {
-                    id: '1',
-                    email: 'doctor1@hospital.com',
-                    department: 'cardiology',
-                    firstName: 'Dr. Michael',
-                    lastName: 'Brown',
-                    phone: '+1234567892',
-                    dateOfBirth: '1980-08-10',
-                    address: '789 Pine St, City',
-                    degree: 'md',
-                    university: 'Medical School',
-                    graduationYear: '2005',
-                    yearsOfExperience: '18',
-                    specialization: 'Cardiac Surgery',
-                    licenseNumber: 'MD12345',
-                    previousHospital: 'City General Hospital',
-                },
-                {
-                    id: '2',
-                    email: 'doctor2@hospital.com',
-                    department: 'surgery',
-                    firstName: 'Dr. Emily',
-                    lastName: 'Davis',
-                    phone: '+1234567893',
-                    dateOfBirth: '1982-11-25',
-                    address: '321 Elm St, City',
-                    degree: 'ms',
-                    university: 'State Medical University',
-                    graduationYear: '2007',
-                    yearsOfExperience: '16',
-                    specialization: 'General Surgery',
-                    licenseNumber: 'MD67890',
-                },
-            ]);
-        }, 500);
-    });
-};
 
 // Mock create - Replace with actual API call
 const createDoctor = async (data) => {
@@ -210,20 +170,20 @@ const Doctors = () => {
         },
     ];
 
-        return (
-            <DoctorsContainer>
-                <DoctorsHeader>
-                    <ActionBar>
-                        <Button
-                            type="primary"
-                            icon={<HiPlus />}
-                            onClick={() => setIsModalOpen(true)}
-                            size="large"
-                        >
-                            Create Doctor
-                        </Button>
-                    </ActionBar>
-                </DoctorsHeader>
+    return (
+        <DoctorsContainer>
+            <DoctorsHeader>
+                <ActionBar>
+                    <Button
+                        type="primary"
+                        icon={<HiPlus />}
+                        onClick={() => setIsModalOpen(true)}
+                        size="large"
+                    >
+                        Create Doctor
+                    </Button>
+                </ActionBar>
+            </DoctorsHeader>
 
             {/* Analytics Cards */}
             <Container $marginTop={0} $marginBottom={16}>
@@ -306,7 +266,7 @@ const Doctors = () => {
                 destroyOnClose
                 styles={{
                     body: {
-                        padding: '24px',
+                        padding: theme.spacing.lg,
                         maxHeight: 'calc(100vh - 200px)',
                         overflowY: 'auto',
                     },
@@ -395,7 +355,7 @@ const Doctors = () => {
                                 <Select
                                     size="large"
                                     placeholder="Select medical degree"
-                                    options={DEGREES}
+                                    options={DOCTOR_DEGREES}
                                 />
                             </Form.Item>
 
@@ -468,8 +428,8 @@ const Doctors = () => {
                             </FormFullWidthField>
                         </FormFieldsGrid>
 
-                        <Form.Item style={{ marginTop: 32, marginBottom: 0 }}>
-                            <Space style={{ width: '100%', justifyContent: 'flex-end' }}>
+                        <FormActionsContainer>
+                            <FormActionsSpace>
                                 <Button type="default" onClick={handleCancel} size="large">
                                     Cancel
                                 </Button>
@@ -481,8 +441,8 @@ const Doctors = () => {
                                 >
                                     Create Doctor
                                 </Button>
-                            </Space>
-                        </Form.Item>
+                            </FormActionsSpace>
+                        </FormActionsContainer>
                     </Form>
                 </FormWrapper>
             </Modal>

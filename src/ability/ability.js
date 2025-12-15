@@ -24,6 +24,8 @@ export const buildAbilityFromUser = (user) => {
             can('read', 'Dashboard');
             can('manage', 'Staff');
             can('manage', 'Doctors');
+            can('manage', 'Rooms');
+            can('manage', 'Appointments');
             break;
 
         case 'guest':
@@ -32,12 +34,16 @@ export const buildAbilityFromUser = (user) => {
             break;
 
         default:
-            // For any logged-in user (including mock users), allow access to Dashboard, Staff, and Doctors
+            // For any logged-in user (including mock users), allow access to Dashboard, Staff, Doctors, and Rooms
             can('read', 'Dashboard');
             can('read', 'Staff');
             can('create', 'Staff');
             can('read', 'Doctors');
             can('create', 'Doctors');
+            can('read', 'Rooms');
+            can('create', 'Rooms');
+            can('read', 'Appointments');
+            can('create', 'Appointments');
             break;
     }
 

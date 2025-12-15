@@ -1,10 +1,11 @@
 // Staff detail page
 
 import { useLocation, useNavigate } from 'react-router-dom';
-import { Descriptions, Button, Space } from 'antd';
+import { Descriptions, Button } from 'antd';
 import { HiArrowLeft } from 'react-icons/hi';
-import { StaffContainer, StaffHeader, ActionBar } from './style';
+import { StaffContainer, StaffHeader, ActionBar, DetailContainer, ErrorMessage } from './style';
 import { STAFF_ROLES, STAFF_DEPARTMENTS, DEGREES } from './Staff';
+import { theme } from '@theme/theme';
 
 const StaffDetail = () => {
     const location = useLocation();
@@ -14,7 +15,7 @@ const StaffDetail = () => {
     if (!staff) {
         return (
             <StaffContainer>
-                <div>Staff not found</div>
+                <ErrorMessage>Staff not found</ErrorMessage>
                 <Button onClick={() => navigate('/staff')}>Back to Staff List</Button>
             </StaffContainer>
         );
@@ -34,17 +35,18 @@ const StaffDetail = () => {
                 </ActionBar>
             </StaffHeader>
 
-            <Descriptions
-                title="Staff Details"
-                column={1}
-                bordered
-                style={{
-                    background: '#fff',
-                    padding: '24px',
-                    borderRadius: '8px',
-                    boxShadow: '0 2px 8px rgba(0, 0, 0, 0.06)',
-                }}
-            >
+            <DetailContainer>
+                <Descriptions
+                    title="Staff Details"
+                    column={1}
+                    bordered
+                    style={{
+                        background: theme.colors.background.default,
+                        padding: theme.spacing.lg,
+                        borderRadius: theme.borderRadius.md,
+                        boxShadow: '0 2px 8px rgba(0, 0, 0, 0.06)',
+                    }}
+                >
                 <Descriptions.Item label="Name">
                     {`${staff.firstName || ''} ${staff.lastName || ''}`.trim() || 'N/A'}
                 </Descriptions.Item>
@@ -70,7 +72,8 @@ const StaffDetail = () => {
                 {staff.previousPosition && (
                     <Descriptions.Item label="Previous Position">{staff.previousPosition}</Descriptions.Item>
                 )}
-            </Descriptions>
+                </Descriptions>
+            </DetailContainer>
         </StaffContainer>
     );
 };

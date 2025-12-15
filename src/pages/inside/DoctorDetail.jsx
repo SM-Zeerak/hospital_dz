@@ -3,30 +3,9 @@
 import { useLocation, useNavigate } from 'react-router-dom';
 import { Descriptions, Button } from 'antd';
 import { HiArrowLeft } from 'react-icons/hi';
-import { DoctorsContainer, DoctorsHeader, ActionBar } from './style';
-
-// Import constants from Doctors page
-const DOCTOR_DEPARTMENTS = [
-    { value: 'cardiology', label: 'Cardiology' },
-    { value: 'neurology', label: 'Neurology' },
-    { value: 'orthopedics', label: 'Orthopedics' },
-    { value: 'pediatrics', label: 'Pediatrics' },
-    { value: 'surgery', label: 'Surgery' },
-    { value: 'emergency', label: 'Emergency' },
-    { value: 'oncology', label: 'Oncology' },
-    { value: 'dermatology', label: 'Dermatology' },
-    { value: 'psychiatry', label: 'Psychiatry' },
-    { value: 'other', label: 'Other' },
-];
-
-const DEGREES = [
-    { value: 'mbbs', label: 'MBBS' },
-    { value: 'md', label: 'MD' },
-    { value: 'ms', label: 'MS' },
-    { value: 'dm', label: 'DM' },
-    { value: 'mch', label: 'MCh' },
-    { value: 'phd', label: 'PhD' },
-];
+import { DoctorsContainer, DoctorsHeader, ActionBar, DetailContainer, ErrorMessage } from './style';
+import { DOCTOR_DEPARTMENTS, DOCTOR_DEGREES } from './Doctors';
+import { theme } from '@theme/theme';
 
 const DoctorDetail = () => {
     const location = useLocation();
@@ -36,7 +15,7 @@ const DoctorDetail = () => {
     if (!doctor) {
         return (
             <DoctorsContainer>
-                <div>Doctor not found</div>
+                <ErrorMessage>Doctor not found</ErrorMessage>
                 <Button onClick={() => navigate('/doctors')}>Back to Doctors List</Button>
             </DoctorsContainer>
         );
@@ -56,17 +35,18 @@ const DoctorDetail = () => {
                 </ActionBar>
             </DoctorsHeader>
 
-            <Descriptions
-                title="Doctor Details"
-                column={1}
-                bordered
-                style={{
-                    background: '#fff',
-                    padding: '24px',
-                    borderRadius: '8px',
-                    boxShadow: '0 2px 8px rgba(0, 0, 0, 0.06)',
-                }}
-            >
+            <DetailContainer>
+                <Descriptions
+                    title="Doctor Details"
+                    column={1}
+                    bordered
+                    style={{
+                        background: theme.colors.background.default,
+                        padding: theme.spacing.lg,
+                        borderRadius: theme.borderRadius.md,
+                        boxShadow: '0 2px 8px rgba(0, 0, 0, 0.06)',
+                    }}
+                >
                 <Descriptions.Item label="Name">
                     {`${doctor.firstName || ''} ${doctor.lastName || ''}`.trim() || 'N/A'}
                 </Descriptions.Item>
@@ -79,7 +59,7 @@ const DoctorDetail = () => {
                 </Descriptions.Item>
                 <Descriptions.Item label="Specialization">{doctor.specialization || 'N/A'}</Descriptions.Item>
                 <Descriptions.Item label="Medical Degree">
-                    {DEGREES.find((d) => d.value === doctor.degree)?.label || doctor.degree || 'N/A'}
+                    {DOCTOR_DEGREES.find((d) => d.value === doctor.degree)?.label || doctor.degree || 'N/A'}
                 </Descriptions.Item>
                 <Descriptions.Item label="Medical School/University">{doctor.university || 'N/A'}</Descriptions.Item>
                 <Descriptions.Item label="Graduation Year">{doctor.graduationYear || 'N/A'}</Descriptions.Item>
@@ -88,7 +68,8 @@ const DoctorDetail = () => {
                 {doctor.previousHospital && (
                     <Descriptions.Item label="Previous Hospital">{doctor.previousHospital}</Descriptions.Item>
                 )}
-            </Descriptions>
+                </Descriptions>
+            </DetailContainer>
         </DoctorsContainer>
     );
 };
