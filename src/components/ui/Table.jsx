@@ -94,7 +94,8 @@ export const StyledTable = styled(AntdTable)`
         font-weight: 600;
         border-bottom: 2px solid ${({ theme: t = defaultTheme }) => t.colors.border};
         padding: ${({ theme: t = defaultTheme }) => t.spacing?.md || '16px'} ${({ theme: t = defaultTheme }) => t.spacing?.lg || '24px'};
-        white-space: nowrap;
+        white-space: normal;
+        word-wrap: break-word;
         color: ${({ theme: t = defaultTheme }) => t.colors.text.primary};
         font-family: "Montserrat Alternates", sans-serif;
         font-size: 14px;

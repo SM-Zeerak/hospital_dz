@@ -3,7 +3,7 @@
 import { useState, useMemo, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Form, Modal, Input as AntdInput, Space, Tag, Upload, Checkbox, Radio, Card, Descriptions, Tabs } from 'antd';
-import { HiPlus, HiOutlineCalendar, HiOutlineClock, HiOutlineUser, HiOutlinePhone, HiOutlineMail } from 'react-icons/hi';
+import { HiPlus, HiOutlineCalendar, HiOutlineClock, HiOutlineUser, HiOutlinePhone, HiOutlineMail, HiOutlineEye, HiOutlinePrinter } from 'react-icons/hi';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { z } from 'zod';
 import dayjs from 'dayjs';
@@ -15,22 +15,43 @@ import Select from '@components/ui/Select';
 import DatePicker from '@components/ui/DatePicker';
 import FormWrapper from '@components/ui/FormWrapper';
 import Container from '@components/ui/Container';
-import { AppointmentContainer, AppointmentHeader, ActionBar, FormSectionDivider, FormSectionTitle, FormFieldsGrid, FormFullWidthField, FormActionsContainer, FormActionsSpace, DoctorPreviewCard, DoctorInfo, TimeSlotGrid, TimeSlotButton } from './style';
+import { AppointmentContainer, AppointmentHeader, ActionBar, FormSectionDivider, FormSectionTitle, FormFieldsGrid, FormFullWidthField, FormActionsContainer, FormActionsSpace, DoctorPreviewCard, DoctorInfo, TimeSlotGrid, TimeSlotButton, PageTitle, PageSubtitle } from './style';
 import { theme } from '@theme/theme';
 import { fetchDoctors } from '@services/doctors.service';
 import { fetchAppointments, createAppointment, fetchDoctorAvailability, fetchTimeSlots } from '@services/appointments.service';
 import { fetchDoctorSchedules, createDoctorSchedule, updateDoctorSchedule, deleteDoctorSchedule } from '@services/doctorSchedules.service';
+import { createPatient } from '@services/opdPatients.service';
 import { useMessage } from '@context/MessageProvider';
 import { useNotification } from '@context/NotificationProvider';
+import PatientSelectionModal from '@components/forms/PatientSelectionModal';
+import Text from '@components/ui/Text';
 
 const appointmentSchema = z.object({
     doctorId: z.string().min(1, 'Doctor selection is required'),
     preferredDate: z.string().min(1, 'Preferred date is required'),
     selectedTimeSlot: z.string().min(1, 'Time slot is required'),
-    patientName: z.string().min(1, 'Full name is required'),
-    patientPhone: z.string().min(10, 'Phone number must be at least 10 digits'),
-    patientGender: z.string().min(1, 'Gender is required'),
+    patientId: z.union([z.string(), z.undefined()]).optional(),
+    patientName: z.union([z.string(), z.undefined()]).optional(),
+    patientPhone: z.union([z.string(), z.undefined()]).optional(),
+    patientGender: z.union([z.string(), z.undefined()]).optional(),
     reasonForVisit: z.string().min(1, 'Reason for visit is required'),
+}).refine((data) => {
+    // If patientId is provided and not empty, patient is selected
+    if (data.patientId) {
+        const patientIdStr = String(data.patientId || '').trim();
+        if (patientIdStr.length > 0) {
+            return true;
+        }
+    }
+    // If no patientId, then patientName, patientPhone, and patientGender are required for new patient
+    const name = data.patientName ? String(data.patientName || '').trim() : '';
+    const phone = data.patientPhone ? String(data.patientPhone || '') : '';
+    const gender = data.patientGender ? String(data.patientGender || '') : '';
+    
+    return name.length > 0 && phone.length >= 10 && gender.length > 0;
+}, {
+    message: 'Please select a patient or provide patient information (name, phone, and gender)',
+    path: ['patientName'],
 });
 
 export const APPOINTMENT_TYPES = [
@@ -87,6 +108,9 @@ const Appointments = () => {
     const [selectedDoctor, setSelectedDoctor] = useState(null);
     const [availableTimeSlots, setAvailableTimeSlots] = useState([]);
     const [selectedTimeSlot, setSelectedTimeSlot] = useState(null);
+    const [selectedPatient, setSelectedPatient] = useState(null);
+    const [isPatientModalOpen, setIsPatientModalOpen] = useState(false);
+    const [isNewPatient, setIsNewPatient] = useState(false);
     const queryClient = useQueryClient();
     const { showMessage } = useMessage();
     const { showNotification } = useNotification();
@@ -96,10 +120,32 @@ const Appointments = () => {
         queryFn: fetchDoctors,
     });
 
-    const { data: appointmentsData = [], isLoading: isLoadingAppointments } = useQuery({
+    const { data: appointmentsDataRaw = [], isLoading: isLoadingAppointments } = useQuery({
         queryKey: ['appointments'],
         queryFn: fetchAppointments,
     });
+
+    // Transform appointments data to match table format
+    const appointmentsData = useMemo(() => {
+        return appointmentsDataRaw.map((apt) => ({
+            ...apt,
+            appointmentId: apt.appointmentId || `#APT${apt.id?.slice(-8) || 'N/A'}`,
+            appointmentDate: apt.appointmentDate || apt.preferredDate,
+            appointmentTime: apt.appointmentTime || apt.selectedTimeSlot,
+            type: apt.type || apt.appointmentType || 'consultation',
+            status: apt.status || 'scheduled',
+            patient: apt.patient || (apt.patientName ? {
+                firstName: apt.patientName.split(' ')[0] || '',
+                lastName: apt.patientName.split(' ').slice(1).join(' ') || '',
+                phone: apt.patientPhone || '',
+            } : null),
+            doctor: apt.doctor || (apt.doctorName ? {
+                firstName: apt.doctorName.replace('Dr. ', '').split(' ')[0] || '',
+                lastName: apt.doctorName.replace('Dr. ', '').split(' ').slice(1).join(' ') || '',
+                department: apt.doctorDepartment || 'general',
+            } : null),
+        }));
+    }, [appointmentsDataRaw]);
 
     const { data: schedulesData = [], isLoading: isLoadingSchedules } = useQuery({
         queryKey: ['doctorSchedules'],
@@ -123,13 +169,8 @@ const Appointments = () => {
         const doctor = doctorsData.find((doc) => doc.id === doctorId);
         setSelectedDoctor(doctor);
         
-        // Fetch available time slots for selected doctor
-        if (doctorId) {
-            const slots = await fetchTimeSlots(doctorId);
-            setAvailableTimeSlots(slots);
-        } else {
-            setAvailableTimeSlots([]);
-        }
+        // Clear time slots when doctor changes - they will be updated by useEffect when date is selected
+        setAvailableTimeSlots([]);
     };
 
     // Watch form values
@@ -139,8 +180,15 @@ const Appointments = () => {
     // Update time slots when doctor or date changes based on schedule
     useEffect(() => {
         if (selectedDoctorId && preferredDate) {
-            if (schedulesData.length > 0) {
-                fetchTimeSlots(selectedDoctorId, preferredDate, schedulesData, appointmentsData).then(setAvailableTimeSlots);
+            // Format date if it's a dayjs object
+            const dateString = preferredDate?.format ? preferredDate.format('YYYY-MM-DD') : preferredDate;
+            if (schedulesData && schedulesData.length > 0 && dateString && appointmentsData) {
+                fetchTimeSlots(selectedDoctorId, dateString, schedulesData, appointmentsData)
+                    .then(setAvailableTimeSlots)
+                    .catch((error) => {
+                        console.error('Error fetching time slots:', error);
+                        setAvailableTimeSlots([]);
+                    });
             } else {
                 setAvailableTimeSlots([]);
             }
@@ -153,9 +201,12 @@ const Appointments = () => {
         mutationFn: createAppointment,
         onSuccess: () => {
             queryClient.invalidateQueries({ queryKey: ['appointments'] });
+            queryClient.invalidateQueries({ queryKey: ['opdPatients'] });
             setIsModalOpen(false);
             form.resetFields();
             setSelectedDoctor(null);
+            setSelectedPatient(null);
+            setIsNewPatient(false);
             setSelectedTimeSlot(null);
             setAvailableTimeSlots([]);
             showNotification('success', 'Appointment Created', 'Appointment has been successfully created.');
@@ -167,9 +218,49 @@ const Appointments = () => {
 
     const handleSubmit = async (values) => {
         try {
+            let patientId = values.patientId;
+            let patientName = values.patientName;
+            let patientPhone = values.patientPhone;
+            let patientGender = values.patientGender;
+
+            // If creating a new patient, create it first
+            if (isNewPatient && !selectedPatient) {
+                try {
+                    const newPatientData = {
+                        firstName: values.patientName?.split(' ')[0] || values.patientName || '',
+                        lastName: values.patientName?.split(' ').slice(1).join(' ') || '',
+                        phone: values.patientPhone || '',
+                        gender: values.patientGender || '',
+                    };
+                    
+                    const newPatient = await createPatient(newPatientData);
+                    patientId = newPatient.id;
+                    patientName = `${newPatient.firstName} ${newPatient.lastName}`.trim();
+                    patientPhone = newPatient.phone || '';
+                    patientGender = newPatient.gender || '';
+                    
+                    // Update query cache
+                    queryClient.invalidateQueries({ queryKey: ['opdPatients'] });
+                } catch (error) {
+                    console.error('Error creating patient:', error);
+                    showMessage('error', 'Failed to create patient. Please try again.');
+                    return;
+                }
+            } else if (selectedPatient && !isNewPatient) {
+                // If patient is selected, use their data
+                patientId = selectedPatient.id;
+                patientName = `${selectedPatient.firstName} ${selectedPatient.lastName}`.trim();
+                patientPhone = selectedPatient.phone || '';
+                patientGender = selectedPatient.gender || '';
+            }
+
             // Format date if it's a dayjs object
             const formattedValues = {
                 ...values,
+                patientId,
+                patientName,
+                patientPhone,
+                patientGender,
                 preferredDate: values.preferredDate?.format ? values.preferredDate.format('YYYY-MM-DD') : values.preferredDate,
             };
             
@@ -186,9 +277,16 @@ const Appointments = () => {
             if (error instanceof z.ZodError) {
                 const fieldErrors = {};
                 error.errors.forEach((err) => {
-                    fieldErrors[err.path[0]] = { errors: [{ message: err.message }] };
+                    const fieldName = err.path[0];
+                    if (!fieldErrors[fieldName]) {
+                        fieldErrors[fieldName] = { errors: [] };
+                    }
+                    fieldErrors[fieldName].errors.push({ message: err.message });
                 });
                 form.setFields(fieldErrors);
+            } else {
+                console.error('Error submitting form:', error);
+                showMessage('error', 'Failed to submit form. Please check all fields.');
             }
         }
     };
@@ -197,8 +295,32 @@ const Appointments = () => {
         setIsModalOpen(false);
         form.resetFields();
         setSelectedDoctor(null);
+        setSelectedPatient(null);
+        setIsNewPatient(false);
         setSelectedTimeSlot(null);
         setAvailableTimeSlots([]);
+    };
+
+    const handlePatientSelect = (patient) => {
+        setSelectedPatient(patient);
+        setIsNewPatient(false);
+        form.setFieldsValue({
+            patientId: patient.id,
+            patientName: `${patient.firstName || ''} ${patient.lastName || ''}`.trim(),
+            patientPhone: patient.phone || '',
+            patientGender: patient.gender || '',
+        });
+    };
+
+    const handleNewPatient = () => {
+        setSelectedPatient(null);
+        setIsNewPatient(true);
+        form.setFieldsValue({
+            patientId: undefined,
+            patientName: '',
+            patientPhone: '',
+            patientGender: '',
+        });
     };
 
     const handleRowClick = (record) => {
@@ -401,49 +523,139 @@ const Appointments = () => {
         },
     ];
 
-    const columns = [
+    const handleViewAppointment = (appointment) => {
+        handleRowClick(appointment);
+    };
+
+    const handlePrintAppointment = (appointment) => {
+        // TODO: Implement print functionality
+        showNotification('info', 'Print', 'Print functionality will be implemented soon');
+    };
+
+    // Convert appointments to table format for TableContainer
+    const appointmentTableColumns = [
         {
-            title: 'Patient Name',
-            dataIndex: 'patientName',
-            key: 'patientName',
+            title: 'Appointment ID',
+            key: 'appointmentId',
+            render: (_, record) => {
+                const appointmentId = record.appointmentId || `#APT${record.id?.slice(-8) || 'N/A'}`;
+                return <Text $fontWeight="600" $color={theme.colors.primary}>{appointmentId}</Text>;
+            },
+            responsive: ['md'],
+        },
+        {
+            title: 'Patient',
+            key: 'patient',
+            render: (_, record) => {
+                const patientName = record.patient
+                    ? `${record.patient.firstName || ''} ${record.patient.lastName || ''}`.trim()
+                    : record.patientName || 'N/A';
+                const patientPhone = record.patient?.phone || record.patientPhone || '';
+                return (
+                    <div>
+                        <Text $fontWeight="500" $color={theme.colors.text.primary}>{patientName}</Text>
+                        {patientPhone && <Text $fontSize="12px" $color={theme.colors.text.secondary}>{patientPhone}</Text>}
+                    </div>
+                );
+            },
         },
         {
             title: 'Doctor',
-            dataIndex: 'doctorName',
-            key: 'doctorName',
+            key: 'doctor',
+            render: (_, record) => {
+                const doctorName = record.doctor
+                    ? `Dr. ${record.doctor.firstName || ''} ${record.doctor.lastName || ''}`.trim()
+                    : record.doctorName || 'N/A';
+                return <Text $color={theme.colors.text.primary}>{doctorName}</Text>;
+            },
+            responsive: ['md'],
         },
         {
             title: 'Date',
-            dataIndex: 'preferredDate',
-            key: 'preferredDate',
-            render: (date) => dayjs(date).format('DD/MM/YYYY'),
+            key: 'date',
+            render: (_, record) => {
+                const date = record.appointmentDate || record.preferredDate;
+                if (!date) return 'N/A';
+                return dayjs(date).format('MMM DD, YYYY');
+            },
+            responsive: ['lg'],
         },
         {
             title: 'Time',
-            dataIndex: 'selectedTimeSlot',
-            key: 'selectedTimeSlot',
+            key: 'time',
+            render: (_, record) => {
+                const time = record.appointmentTime || record.selectedTimeSlot;
+                if (!time) return 'N/A';
+                if (time.includes('AM') || time.includes('PM')) {
+                    return time;
+                }
+                if (time.includes(':')) {
+                    const [hours, minutes] = time.split(':');
+                    const hour = parseInt(hours);
+                    const ampm = hour >= 12 ? 'PM' : 'AM';
+                    const hour12 = hour % 12 || 12;
+                    return `${hour12}:${minutes} ${ampm}`;
+                }
+                return time;
+            },
+        },
+        {
+            title: 'Type',
+            key: 'type',
+            render: (_, record) => {
+                const type = record.type || record.appointmentType;
+                if (!type) return 'N/A';
+                const typeMap = {
+                    new_visit: 'New Visit',
+                    follow_up: 'Follow-up',
+                    emergency: 'Emergency',
+                    consultation: 'Consultation',
+                };
+                return <span>{typeMap[type] || type}</span>;
+            },
+            responsive: ['lg'],
         },
         {
             title: 'Status',
-            dataIndex: 'status',
             key: 'status',
-            render: (status) => {
-                const colorMap = {
+            render: (_, record) => {
+                const status = record.status || 'scheduled';
+                const statusColors = {
                     scheduled: 'blue',
                     confirmed: 'green',
-                    pending: 'orange',
+                    completed: 'default',
                     cancelled: 'red',
-                    completed: 'cyan',
+                    pending: 'orange',
                 };
-                const statusLabels = {
-                    scheduled: 'SCHEDULED',
-                    confirmed: 'CONFIRMED',
-                    pending: 'PENDING',
-                    cancelled: 'CANCELLED',
-                    completed: 'COMPLETED',
-                };
-                return <Tag color={colorMap[status] || 'default'}>{statusLabels[status] || status?.toUpperCase() || 'PENDING'}</Tag>;
+                const statusLabel = status.charAt(0).toUpperCase() + status.slice(1);
+                return <Tag color={statusColors[status?.toLowerCase()] || 'default'}>{statusLabel}</Tag>;
             },
+        },
+        {
+            title: 'Actions',
+            key: 'actions',
+            render: (_, record) => (
+                <Space size="small">
+                    <Button
+                        type="text"
+                        icon={<HiOutlineEye />}
+                        onClick={(e) => {
+                            e.stopPropagation();
+                            handleViewAppointment(record);
+                        }}
+                        title="View"
+                    />
+                    <Button
+                        type="text"
+                        icon={<HiOutlinePrinter />}
+                        onClick={(e) => {
+                            e.stopPropagation();
+                            handlePrintAppointment(record);
+                        }}
+                        title="Print"
+                    />
+                </Space>
+            ),
         },
     ];
 
@@ -454,25 +666,32 @@ const Appointments = () => {
             children: (
                 <>
                     <Container $marginTop={24}>
-                        <TableContainer
-                            title="Appointments"
-                            showSearch={true}
-                            searchPlaceholder="Search appointments by patient name, doctor..."
-                            dataSource={appointmentsData}
-                            columns={columns}
-                            rowKey="id"
-                            loading={isLoadingAppointments}
-                            onRow={(record) => ({
-                                onClick: () => handleRowClick(record),
-                                style: { cursor: 'pointer' },
-                            })}
-                            pagination={{
-                                pageSize: 10,
-                                showSizeChanger: false,
-                                showQuickJumper: false,
-                                responsive: true,
-                            }}
-                        />
+                        {isLoadingAppointments ? (
+                            <Container $textAlign="center" $padding={theme.spacing.xl}>
+                                <Text>Loading appointments...</Text>
+                            </Container>
+                        ) : (
+                            <TableContainer
+                                title="Appointments"
+                                showSearch={true}
+                                searchPlaceholder="Search appointments by ID, patient name, doctor..."
+                                dataSource={appointmentsData}
+                                columns={appointmentTableColumns}
+                                rowKey={(record) => record.id || record.appointmentId || Math.random()}
+                                loading={isLoadingAppointments}
+                                onRow={(record) => ({
+                                    onClick: () => handleViewAppointment(record),
+                                    style: { cursor: 'pointer' },
+                                })}
+                                pagination={{
+                                    pageSize: 10,
+                                    showSizeChanger: true,
+                                    showQuickJumper: true,
+                                    showTotal: (total) => `Total ${total} appointments`,
+                                    responsive: true,
+                                }}
+                            />
+                        )}
                     </Container>
                 </>
             ),
@@ -507,6 +726,10 @@ const Appointments = () => {
     return (
         <AppointmentContainer>
             <AppointmentHeader>
+                <Container $display="flex" $flexDirection="column">
+                    <PageTitle>Appointments</PageTitle>
+                    <PageSubtitle>Manage patient appointments and scheduling</PageSubtitle>
+                </Container>
                 <ActionBar>
                     {activeTab === 'appointments' ? (
                         <Button
@@ -628,44 +851,136 @@ const Appointments = () => {
                             ) : selectedDoctorId && preferredDate ? (
                                 <FormFullWidthField>
                                     <Form.Item label="Available Time Slots">
-                                        <div style={{ color: theme.colors.text.secondary, padding: theme.spacing.md }}>
-                                            No available time slots for this doctor on the selected date. Please select a different date or doctor.
-                                        </div>
+                                        <Container $padding={theme.spacing.md}>
+                                            <Text $color={theme.colors.text.secondary}>
+                                                No available time slots for this doctor on the selected date. Please select a different date or doctor.
+                                            </Text>
+                                        </Container>
                                     </Form.Item>
                                 </FormFullWidthField>
                             ) : null}
                         </FormFieldsGrid>
 
                         <FormSectionDivider />
-                        <FormSectionTitle>Patient Information</FormSectionTitle>
+                        <FormSectionTitle>Appointment Details</FormSectionTitle>
                         <FormFieldsGrid>
                             <Form.Item
-                                name="patientName"
-                                label="Patient Name"
-                                rules={[{ required: true, message: 'Please input patient name!' }]}
-                            >
-                                <Input size="large" placeholder="Enter patient name" />
-                            </Form.Item>
-
-                            <Form.Item
-                                name="patientPhone"
-                                label="Phone Number"
-                                rules={[{ required: true, message: 'Please input phone number!' }]}
-                            >
-                                <Input size="large" placeholder="Enter phone number" />
-                            </Form.Item>
-
-                            <Form.Item
-                                name="patientGender"
-                                label="Gender"
-                                rules={[{ required: true, message: 'Please select gender!' }]}
+                                name="type"
+                                label="Appointment Type"
+                                rules={[{ required: true, message: 'Please select appointment type!' }]}
                             >
                                 <Select
                                     size="large"
-                                    placeholder="Select gender"
-                                    options={GENDER_OPTIONS}
+                                    placeholder="Select appointment type"
+                                    options={APPOINTMENT_TYPES}
                                 />
                             </Form.Item>
+
+                            <Form.Item
+                                name="mode"
+                                label="Appointment Mode"
+                                rules={[{ required: true, message: 'Please select appointment mode!' }]}
+                            >
+                                <Select
+                                    size="large"
+                                    placeholder="Select appointment mode"
+                                    options={APPOINTMENT_MODES}
+                                />
+                            </Form.Item>
+                        </FormFieldsGrid>
+
+                        <FormSectionDivider />
+                        <FormSectionTitle>Patient Information</FormSectionTitle>
+                        <FormFieldsGrid>
+                            <FormFullWidthField>
+                                <Form.Item
+                                    name="patientId"
+                                    label="Select Patient"
+                                    rules={[
+                                        {
+                                            validator: (_, value) => {
+                                                if (!value || value === 'new') {
+                                                    if (!isNewPatient) {
+                                                        return Promise.reject(new Error('Please select a patient or add a new one!'));
+                                                    }
+                                                }
+                                                return Promise.resolve();
+                                            },
+                                        },
+                                    ]}
+                                >
+                                    <Container $display="flex" $gap={theme.spacing.sm}>
+                                        <Button
+                                            type={selectedPatient ? 'default' : 'primary'}
+                                            onClick={() => setIsPatientModalOpen(true)}
+                                            size="large"
+                                            style={{ flex: 1 }}
+                                        >
+                                            {selectedPatient
+                                                ? `${selectedPatient.firstName} ${selectedPatient.lastName}`
+                                                : 'Select Patient'}
+                                        </Button>
+                                        <Button
+                                            type={isNewPatient ? 'primary' : 'default'}
+                                            onClick={handleNewPatient}
+                                            size="large"
+                                        >
+                                            Add New
+                                        </Button>
+                                    </Container>
+                                </Form.Item>
+                            </FormFullWidthField>
+
+                            {isNewPatient ? (
+                                <>
+                                    <Form.Item
+                                        name="patientName"
+                                        label="Patient Name"
+                                        rules={[{ required: true, message: 'Please input patient name!' }]}
+                                    >
+                                        <Input size="large" placeholder="Enter patient name" />
+                                    </Form.Item>
+
+                                    <Form.Item
+                                        name="patientPhone"
+                                        label="Phone Number"
+                                        rules={[{ required: true, message: 'Please input phone number!' }]}
+                                    >
+                                        <Input size="large" placeholder="Enter phone number" />
+                                    </Form.Item>
+
+                                    <Form.Item
+                                        name="patientGender"
+                                        label="Gender"
+                                        rules={[{ required: true, message: 'Please select gender!' }]}
+                                    >
+                                        <Select
+                                            size="large"
+                                            placeholder="Select gender"
+                                            options={GENDER_OPTIONS}
+                                        />
+                                    </Form.Item>
+                                </>
+                            ) : selectedPatient ? (
+                                <FormFullWidthField>
+                                    <Container 
+                                        $padding={theme.spacing.md} 
+                                        $backgroundColor={theme.colors.background.light} 
+                                        $borderRadius={theme.borderRadius.md}
+                                        $border={`1px solid ${theme.colors.border}`}
+                                        $display="flex"
+                                        $flexDirection="column"
+                                        $gap={theme.spacing.xs}
+                                    >
+                                        <Text $fontWeight="600" $color={theme.colors.text.primary}>
+                                            Selected Patient:
+                                        </Text>
+                                        <Text $color={theme.colors.text.secondary} $fontSize="14px">
+                                            {selectedPatient.firstName} {selectedPatient.lastName} - {selectedPatient.phone || 'N/A'} ({selectedPatient.patientId || 'N/A'})
+                                        </Text>
+                                    </Container>
+                                </FormFullWidthField>
+                            ) : null}
 
                             <FormFullWidthField>
                                 <Form.Item
@@ -697,6 +1012,13 @@ const Appointments = () => {
                 </FormWrapper>
             </Modal>
 
+            {/* Patient Selection Modal */}
+            <PatientSelectionModal
+                isOpen={isPatientModalOpen}
+                onClose={() => setIsPatientModalOpen(false)}
+                onSelect={handlePatientSelect}
+                selectedPatientId={selectedPatient?.id}
+            />
 
             {/* Doctor Schedule Modal */}
             <Modal

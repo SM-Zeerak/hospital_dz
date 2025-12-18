@@ -178,6 +178,35 @@ export const SidebarMenu = styled(Menu)`
             font-size: 18px;
         }
     }
+
+    .ant-menu-submenu {
+        .ant-menu-submenu-title {
+            margin: ${({ theme: t }) => (t?.spacing?.xs || defaultTheme.spacing.xs)} 0 !important;
+            border-radius: ${({ theme: t }) => (t?.borderRadius?.md || defaultTheme.borderRadius.md)} !important;
+            height: 48px !important;
+            line-height: 48px !important;
+            color: rgba(255, 255, 255, 0.8) !important;
+            transition: all 0.3s ease !important;
+
+            &:hover {
+                background: rgba(255, 255, 255, 0.15) !important;
+                color: #fff !important;
+            }
+
+            &.ant-menu-submenu-open {
+                background: rgba(255, 255, 255, 0.1) !important;
+            }
+        }
+
+        .ant-menu {
+            background: rgba(0, 0, 0, 0.2) !important;
+            padding-left: ${({ theme: t }) => (t?.spacing?.md || defaultTheme.spacing.md)} !important;
+
+            .ant-menu-item {
+                padding-left: ${({ theme: t }) => (t?.spacing?.lg || defaultTheme.spacing.lg)} !important;
+            }
+        }
+    }
 `;
 
 export const GlassyHeader = styled.div`

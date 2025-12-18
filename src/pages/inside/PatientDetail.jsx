@@ -1,21 +1,24 @@
 // Patient detail page with billing, discharge, and print functionality
 
 import { useState, useMemo } from 'react';
-import { useLocation, useNavigate } from 'react-router-dom';
+import { useParams, useLocation, useNavigate } from 'react-router-dom';
 import { Descriptions, Button, Tag, Modal, Form, Input as AntdInput, Space, Divider } from 'antd';
 import { HiArrowLeft, HiPrinter, HiPlus } from 'react-icons/hi';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { z } from 'zod';
 import dayjs from 'dayjs';
 import { StaffContainer, StaffHeader, ActionBar, DetailContainer, ErrorMessage, FormSectionDivider, FormSectionTitle, FormFieldsGrid, FormFullWidthField, FormActionsContainer, FormActionsSpace, BillingActionsContainer, BillSummaryContainer, BillSummaryLeft, BillSummaryRight, BillSummaryText, BillSummaryNet } from './style';
-import { ROOM_TYPES } from './PatientManagement';
+import { ROOM_TYPES } from './RoomManagement';
 import { theme, responsive } from '@theme/theme';
 import Input from '@components/ui/Input';
 import Select from '@components/ui/Select';
 import FormWrapper from '@components/ui/FormWrapper';
 import Container from '@components/ui/Container';
 import Table from '@components/ui/Table';
+import TableContainer from '@components/ui/TableContainer';
 import { fetchDoctors } from '@services/doctors.service';
+import { getPatientById } from '@services/opdPatients.service';
+import { fetchAppointments } from '@services/appointments.service';
 
 const billingItemSchema = z.object({
     type: z.string().min(1, 'Type is required'),
@@ -41,9 +44,11 @@ const BILLING_ITEM_TYPES = [
 ];
 
 const PatientDetail = () => {
+    const { id } = useParams();
     const location = useLocation();
     const navigate = useNavigate();
     const room = location.state?.room;
+    const patientFromState = location.state?.patient;
     const [billingForm] = Form.useForm();
     const [advanceForm] = Form.useForm();
     const [paymentForm] = Form.useForm();
@@ -55,10 +60,42 @@ const PatientDetail = () => {
     const [isDiscountModalOpen, setIsDiscountModalOpen] = useState(false);
     const queryClient = useQueryClient();
 
+    // Determine if this is an OPD patient or IPD patient (room)
+    const isOPDPatient = !room && (!!patientFromState || !!id);
+
+    // Fetch OPD patient data if needed
+    const { data: opdPatient, isLoading: isLoadingPatient, error: patientError } = useQuery({
+        queryKey: ['opdPatient', id],
+        queryFn: () => getPatientById(id),
+        enabled: Boolean(isOPDPatient && !patientFromState && !!id),
+    });
+
+    // Use patient from state, fetched patient, or null
+    const patient = patientFromState || opdPatient || null;
+
     const { data: doctorsData = [] } = useQuery({
         queryKey: ['doctors'],
         queryFn: fetchDoctors,
     });
+
+    // Fetch appointments for OPD patient
+    const { data: appointmentsData = [] } = useQuery({
+        queryKey: ['appointments'],
+        queryFn: fetchAppointments,
+        enabled: Boolean(isOPDPatient),
+    });
+
+    // Filter appointments for this patient
+    const patientAppointments = useMemo(() => {
+        if (!isOPDPatient || !patient) return [];
+        const patientName = `${patient.firstName} ${patient.lastName}`;
+        return appointmentsData.filter((apt) => {
+            return apt.patientName === patientName || 
+                   (apt.patient && apt.patient.firstName === patient.firstName && apt.patient.lastName === patient.lastName) ||
+                   apt.patientId === patient.id ||
+                   apt.patient?.id === patient.id;
+        });
+    }, [appointmentsData, patient, isOPDPatient]);
 
     // Mock billing items - Replace with actual API call
     const [billingItems, setBillingItems] = useState([
@@ -329,11 +366,173 @@ const PatientDetail = () => {
         },
     ];
 
-    if (!room) {
+    // Loading state
+    if (isOPDPatient && isLoadingPatient) {
+        return (
+            <StaffContainer>
+                <div style={{ textAlign: 'center', padding: '48px' }}>Loading patient details...</div>
+            </StaffContainer>
+        );
+    }
+
+    // Error state
+    if (isOPDPatient && patientError) {
         return (
             <StaffContainer>
                 <ErrorMessage>Patient not found</ErrorMessage>
-                <Button onClick={() => navigate('/patients')}>Back to Patient Management</Button>
+                <Button onClick={() => navigate('/patients')}>Back to Patients</Button>
+            </StaffContainer>
+        );
+    }
+
+    // No patient or room found
+    if (!room && !patient) {
+        return (
+            <StaffContainer>
+                <ErrorMessage>Patient not found</ErrorMessage>
+                <Button onClick={() => navigate('/patients')}>Back to Patients</Button>
+            </StaffContainer>
+        );
+    }
+
+    // OPD Patient View
+    if (isOPDPatient && patient) {
+        const appointmentColumns = [
+            {
+                title: 'Appointment ID',
+                key: 'appointmentId',
+                render: (_, record) => {
+                    const appointmentId = record.appointmentId || `#APT${record.id?.slice(-8) || 'N/A'}`;
+                    return <span style={{ fontWeight: 600, color: theme.colors.primary }}>{appointmentId}</span>;
+                },
+            },
+            {
+                title: 'Doctor',
+                key: 'doctor',
+                render: (_, record) => {
+                    const doctorName = record.doctor
+                        ? `Dr. ${record.doctor.firstName || ''} ${record.doctor.lastName || ''}`.trim()
+                        : record.doctorName || 'N/A';
+                    return <span>{doctorName}</span>;
+                },
+            },
+            {
+                title: 'Date',
+                key: 'date',
+                render: (_, record) => {
+                    const date = record.appointmentDate || record.preferredDate;
+                    if (!date) return 'N/A';
+                    return dayjs(date).format('MMM DD, YYYY');
+                },
+            },
+            {
+                title: 'Time',
+                key: 'time',
+                render: (_, record) => {
+                    const time = record.appointmentTime || record.selectedTimeSlot;
+                    if (!time) return 'N/A';
+                    if (time.includes('AM') || time.includes('PM')) {
+                        return time;
+                    }
+                    if (time.includes(':')) {
+                        const [hours, minutes] = time.split(':');
+                        const hour = parseInt(hours);
+                        const ampm = hour >= 12 ? 'PM' : 'AM';
+                        const hour12 = hour % 12 || 12;
+                        return `${hour12}:${minutes} ${ampm}`;
+                    }
+                    return time;
+                },
+            },
+            {
+                title: 'Status',
+                key: 'status',
+                render: (_, record) => {
+                    const status = record.status || 'scheduled';
+                    const statusColors = {
+                        scheduled: 'blue',
+                        confirmed: 'green',
+                        completed: 'default',
+                        cancelled: 'red',
+                        pending: 'orange',
+                    };
+                    const statusLabel = status.charAt(0).toUpperCase() + status.slice(1);
+                    return <Tag color={statusColors[status?.toLowerCase()] || 'default'}>{statusLabel}</Tag>;
+                },
+            },
+        ];
+
+        return (
+            <StaffContainer>
+                <StaffHeader>
+                    <ActionBar>
+                        <Space>
+                            <Button
+                                icon={<HiArrowLeft />}
+                                onClick={() => navigate('/patients')}
+                                size="large"
+                            >
+                                Back to Patients
+                            </Button>
+                        </Space>
+                    </ActionBar>
+                </StaffHeader>
+
+                <Container $marginTop={24}>
+                    <DetailContainer>
+                        <Descriptions
+                            title={`${patient.firstName} ${patient.lastName} / ${patient.patientId || 'N/A'}`}
+                            column={2}
+                            bordered
+                            style={{
+                                background: theme.colors.background.default,
+                                padding: theme.spacing.lg,
+                                borderRadius: theme.borderRadius.md,
+                                boxShadow: '0 2px 8px rgba(0, 0, 0, 0.06)',
+                                marginBottom: theme.spacing.lg,
+                            }}
+                        >
+                            <Descriptions.Item label="Patient ID">
+                                {patient.patientId || 'N/A'}
+                            </Descriptions.Item>
+                            <Descriptions.Item label="Phone">
+                                {patient.phone || 'N/A'}
+                            </Descriptions.Item>
+                            <Descriptions.Item label="Gender">
+                                {patient.gender ? patient.gender.charAt(0).toUpperCase() + patient.gender.slice(1) : 'N/A'}
+                            </Descriptions.Item>
+                            <Descriptions.Item label="Date of Birth">
+                                {patient.dateOfBirth ? dayjs(patient.dateOfBirth).format('MMM DD, YYYY') : 'N/A'}
+                            </Descriptions.Item>
+                            <Descriptions.Item label="Age">
+                                {patient.dateOfBirth ? `${dayjs().diff(dayjs(patient.dateOfBirth), 'year')} years` : 'N/A'}
+                            </Descriptions.Item>
+                            <Descriptions.Item label="Email">
+                                {patient.email || 'N/A'}
+                            </Descriptions.Item>
+                            <Descriptions.Item label="CNIC">
+                                {patient.cnic || 'N/A'}
+                            </Descriptions.Item>
+                            <Descriptions.Item label="Address" span={2}>
+                                {patient.address || 'N/A'}
+                            </Descriptions.Item>
+                        </Descriptions>
+                    </DetailContainer>
+                </Container>
+
+                <Container $marginTop={24}>
+                    <TableContainer
+                        title="Appointments"
+                        showSearch={false}
+                        dataSource={patientAppointments}
+                        columns={appointmentColumns}
+                        rowKey={(record) => record.id || record.appointmentId || Math.random()}
+                        pagination={{
+                            pageSize: 10,
+                            showSizeChanger: false,
+                        }}
+                    />
+                </Container>
             </StaffContainer>
         );
     }

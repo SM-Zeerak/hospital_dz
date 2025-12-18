@@ -16,11 +16,11 @@ import Container from '@components/ui/Container';
 import AnalyticsCard from '@components/ui/analytics/AnalyticsCard';
 import { StaffContainer, StaffHeader, ActionBar, FormSectionDivider, FormSectionTitle, FormFieldsGrid, FormFullWidthField, KPICardsGrid, FormActionsContainer, FormActionsSpace } from './style';
 import { theme } from '@theme/theme';
+import PermissionsSelector from '@components/forms/PermissionsSelector';
 
 const staffSchema = z.object({
     email: z.string().email('Invalid email address'),
     password: z.string().min(6, 'Password must be at least 6 characters'),
-    role: z.string().min(1, 'Role is required'),
     department: z.string().min(1, 'Department is required'),
     firstName: z.string().min(1, 'First name is required'),
     lastName: z.string().min(1, 'Last name is required'),
@@ -33,6 +33,7 @@ const staffSchema = z.object({
     yearsOfExperience: z.string().min(1, 'Years of experience is required'),
     specialization: z.string().optional(),
     previousPosition: z.string().optional(),
+    permissions: z.array(z.string()).min(1, 'At least one permission is required'),
 });
 
 export const STAFF_ROLES = [
@@ -171,6 +172,8 @@ const Staff = () => {
             const formattedValues = {
                 ...values,
                 dateOfBirth: values.dateOfBirth?.format ? values.dateOfBirth.format('YYYY-MM-DD') : values.dateOfBirth,
+                role: 'staff', // Set role as 'staff' for all staff members
+                permissions: values.permissions || [],
             };
             const validated = staffSchema.parse(formattedValues);
             createMutation.mutate(validated);
@@ -207,11 +210,17 @@ const Staff = () => {
             responsive: ['md'],
         },
         {
-            title: 'Role',
-            dataIndex: 'role',
-            key: 'role',
-            render: (role) => STAFF_ROLES.find((r) => r.value === role)?.label || role,
-            responsive: ['md'],
+            title: 'Permissions',
+            key: 'permissions',
+            render: (_, record) => {
+                const permissions = record.permissions || [];
+                if (permissions.length === 0) return 'No permissions';
+                if (permissions.length <= 2) {
+                    return permissions.join(', ');
+                }
+                return `${permissions.length} permissions`;
+            },
+            responsive: ['lg'],
         },
         {
             title: 'Department',
@@ -252,21 +261,10 @@ const Staff = () => {
                         chartData={staffStats.chartData}
                     />
                     <AnalyticsCard
-                        title="Nurses"
-                        value={(staffStats.byRole.nurse || 0).toString()}
+                        title="Administration"
+                        value={(staffStats.byDepartment.administration || 0).toString()}
                         change={{
                             value: '+2.1%',
-                            isPositive: true,
-                            text: 'vs last month'
-                        }}
-                        icon="🩺"
-                        chartData={staffStats.chartData}
-                    />
-                    <AnalyticsCard
-                        title="Administrative"
-                        value={(staffStats.byRole.admin || 0).toString()}
-                        change={{
-                            value: '+1.5%',
                             isPositive: true,
                             text: 'vs last month'
                         }}
@@ -274,8 +272,19 @@ const Staff = () => {
                         chartData={staffStats.chartData}
                     />
                     <AnalyticsCard
-                        title="Other Roles"
-                        value={(staffStats.total - (staffStats.byRole.nurse || 0) - (staffStats.byRole.admin || 0)).toString()}
+                        title="Pharmacy"
+                        value={(staffStats.byDepartment.pharmacy || 0).toString()}
+                        change={{
+                            value: '+1.5%',
+                            isPositive: true,
+                            text: 'vs last month'
+                        }}
+                        icon="💊"
+                        chartData={staffStats.chartData}
+                    />
+                    <AnalyticsCard
+                        title="Other Departments"
+                        value={(staffStats.total - (staffStats.byDepartment.administration || 0) - (staffStats.byDepartment.pharmacy || 0)).toString()}
                         change={{
                             value: '+3.8%',
                             isPositive: true,
@@ -431,20 +440,8 @@ const Staff = () => {
                         </FormFieldsGrid>
 
                         <FormSectionDivider />
-                        <FormSectionTitle>Career Information</FormSectionTitle>
+                        <FormSectionTitle>Professional Information</FormSectionTitle>
                         <FormFieldsGrid>
-                            <Form.Item
-                                name="role"
-                                label="Role"
-                                rules={[{ required: true, message: 'Please select role!' }]}
-                            >
-                                <Select
-                                    size="large"
-                                    placeholder="Select role"
-                                    options={STAFF_ROLES}
-                                />
-                            </Form.Item>
-
                             <Form.Item
                                 name="department"
                                 label="Department"
@@ -483,6 +480,28 @@ const Staff = () => {
                                 </Form.Item>
                             </FormFullWidthField>
                         </FormFieldsGrid>
+
+                        <FormSectionDivider />
+                        <FormSectionTitle>Account Information</FormSectionTitle>
+                        <FormFieldsGrid>
+                            <Form.Item
+                                name="password"
+                                label="Password"
+                                rules={[{ required: true, message: 'Please input password!' }]}
+                            >
+                                <Input password size="large" placeholder="Enter password (min. 6 characters)" />
+                            </Form.Item>
+                        </FormFieldsGrid>
+
+                        <FormSectionDivider />
+                        <Form.Item
+                            name="permissions"
+                            label="Access Permissions"
+                            rules={[{ required: true, message: 'Please select at least one permission!' }]}
+                            style={{ marginBottom: 0 }}
+                        >
+                            <PermissionsSelector />
+                        </Form.Item>
 
                         <FormActionsContainer>
                             <FormActionsSpace>
