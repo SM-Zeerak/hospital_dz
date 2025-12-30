@@ -47,7 +47,7 @@ const appointmentSchema = z.object({
     const name = data.patientName ? String(data.patientName || '').trim() : '';
     const phone = data.patientPhone ? String(data.patientPhone || '') : '';
     const gender = data.patientGender ? String(data.patientGender || '') : '';
-    
+
     return name.length > 0 && phone.length >= 10 && gender.length > 0;
 }, {
     message: 'Please select a patient or provide patient information (name, phone, and gender)',
@@ -168,7 +168,7 @@ const Appointments = () => {
     const handleDoctorSelect = async (doctorId) => {
         const doctor = doctorsData.find((doc) => doc.id === doctorId);
         setSelectedDoctor(doctor);
-        
+
         // Clear time slots when doctor changes - they will be updated by useEffect when date is selected
         setAvailableTimeSlots([]);
     };
@@ -232,13 +232,13 @@ const Appointments = () => {
                         phone: values.patientPhone || '',
                         gender: values.patientGender || '',
                     };
-                    
+
                     const newPatient = await createPatient(newPatientData);
                     patientId = newPatient.id;
                     patientName = `${newPatient.firstName} ${newPatient.lastName}`.trim();
                     patientPhone = newPatient.phone || '';
                     patientGender = newPatient.gender || '';
-                    
+
                     // Update query cache
                     queryClient.invalidateQueries({ queryKey: ['opdPatients'] });
                 } catch (error) {
@@ -263,14 +263,14 @@ const Appointments = () => {
                 patientGender,
                 preferredDate: values.preferredDate?.format ? values.preferredDate.format('YYYY-MM-DD') : values.preferredDate,
             };
-            
+
             // Get doctor name for display
             const doctor = doctorsData.find((doc) => doc.id === formattedValues.doctorId);
             const appointmentData = {
                 ...formattedValues,
                 doctorName: doctor ? `${doctor.firstName} ${doctor.lastName}` : 'N/A',
             };
-            
+
             const validated = appointmentSchema.parse(appointmentData);
             createMutation.mutate(validated);
         } catch (error) {
@@ -380,14 +380,14 @@ const Appointments = () => {
                 breakStartTime: values.breakStartTime?.format ? values.breakStartTime.format('HH:mm') : values.breakStartTime,
                 breakEndTime: values.breakEndTime?.format ? values.breakEndTime.format('HH:mm') : values.breakEndTime,
             };
-            
+
             // Get doctor name for display
             const doctor = doctorsData.find((doc) => doc.id === formattedValues.doctorId);
             const scheduleData = {
                 ...formattedValues,
                 doctorName: doctor ? `${doctor.firstName} ${doctor.lastName}` : 'N/A',
             };
-            
+
             const validated = scheduleSchema.parse(scheduleData);
             if (editingSchedule) {
                 updateScheduleMutation.mutate({ id: editingSchedule.id, data: validated });
@@ -963,9 +963,9 @@ const Appointments = () => {
                                 </>
                             ) : selectedPatient ? (
                                 <FormFullWidthField>
-                                    <Container 
-                                        $padding={theme.spacing.md} 
-                                        $backgroundColor={theme.colors.background.light} 
+                                    <Container
+                                        $padding={theme.spacing.md}
+                                        $backgroundColor={theme.colors.background.light}
                                         $borderRadius={theme.borderRadius.md}
                                         $border={`1px solid ${theme.colors.border}`}
                                         $display="flex"

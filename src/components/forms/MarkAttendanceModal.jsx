@@ -76,7 +76,7 @@ const CalendarDayHeader = styled.div`
 
 const CalendarDay = styled.div`
     aspect-ratio: 1;
-    border: 1px solid ${({ $status, $isToday, theme: t = defaultTheme }) => 
+    border: 1px solid ${({ $status, $isToday, theme: t = defaultTheme }) =>
         $isToday ? t.colors.primary : t.colors.border};
     border-radius: ${defaultTheme.borderRadius.md};
     display: flex;
@@ -164,12 +164,12 @@ const ModalActions = styled.div`
 
 const ATTENDANCE_STATUSES = ['present', 'absent', 'late'];
 
-const MarkAttendanceModal = ({ 
-    open, 
-    onCancel, 
-    onSave, 
-    staff, 
-    year, 
+const MarkAttendanceModal = ({
+    open,
+    onCancel,
+    onSave,
+    staff,
+    year,
     month,
     initialAttendance = {},
     loading = false,
@@ -186,7 +186,7 @@ const MarkAttendanceModal = ({
     const handleDateClick = (date) => {
         const dateStr = date.format('YYYY-MM-DD');
         const currentStatus = attendance[dateStr] || null;
-        
+
         let nextStatus;
         if (!currentStatus) {
             nextStatus = 'present';
@@ -214,19 +214,19 @@ const MarkAttendanceModal = ({
         if (!startDate.isValid()) return [];
         const daysInMonth = startDate.daysInMonth();
         const firstDayOfWeek = startDate.day();
-        
+
         const days = [];
-        
+
         // Add empty cells for days before the first day of the month
         for (let i = 0; i < firstDayOfWeek; i++) {
             days.push(null);
         }
-        
+
         // Add all days of the month
         for (let day = 1; day <= daysInMonth; day++) {
             days.push(startDate.date(day));
         }
-        
+
         return days;
     }, [year, month]);
 
@@ -288,17 +288,17 @@ const MarkAttendanceModal = ({
                         {['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'].map(day => (
                             <CalendarDayHeader key={day}>{day}</CalendarDayHeader>
                         ))}
-                        
+
                         {calendarDays.map((date, index) => {
                             if (!date) {
                                 return <div key={`empty-${index}`} />;
                             }
-                            
+
                             const dateStr = date.format('YYYY-MM-DD');
                             const status = attendance[dateStr] || null;
                             const isToday = date.isSame(dayjs(), 'day');
                             const isFuture = date.isAfter(dayjs(), 'day');
-                            
+
                             return (
                                 <CalendarDay
                                     key={dateStr}
@@ -426,9 +426,9 @@ const MarkAttendanceModal = ({
                     <Button type="default" onClick={onCancel} size="large">
                         Cancel
                     </Button>
-                    <Button 
-                        type="primary" 
-                        onClick={handleSave} 
+                    <Button
+                        type="primary"
+                        onClick={handleSave}
                         size="large"
                         loading={loading}
                     >

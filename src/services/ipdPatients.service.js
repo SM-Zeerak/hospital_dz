@@ -1,7 +1,8 @@
+import dayjs from 'dayjs';
 // Service for IPD (In-Patient Department) patient management operations
 
 // Mock data - Replace with actual API calls
-let ipdAdmissions = [
+const ipdAdmissions = [
     {
         id: '1',
         admissionNumber: 'ADM-2024-001',
@@ -13,7 +14,7 @@ let ipdAdmissions = [
         roomNumber: '101',
         bedNumber: '1',
         roomChargesPerDay: 5000,
-        admissionDate: '2024-01-15',
+        admissionDate: dayjs().subtract(5, 'days').format('YYYY-MM-DD'),
         admissionTime: '10:00',
         estimatedDischargeDate: '2024-01-20',
         admissionReason: 'Surgery recovery',
@@ -26,6 +27,13 @@ let ipdAdmissions = [
         totalCost: 15000,
         paymentDetails: [{ id: 'PAY-1', date: '2024-01-15T10:00:00Z', amount: 2000, paymentMethod: 'cash', description: 'Advance payment at admission' }],
         balanceDue: 13000,
+        vitals: [
+            { id: 'v1', date: '2024-01-15T12:00:00Z', bp: '120/80', pulse: 72, temp: 98.6, spo2: 98, weight: 70, notes: 'Stable' },
+            { id: 'v2', date: '2024-01-16T08:00:00Z', bp: '118/78', pulse: 75, temp: 98.4, spo2: 99, weight: 70, notes: 'Stable morning check' }
+        ],
+        clinicalNotes: [
+            { id: 'n1', date: '2024-01-15T10:30:00Z', author: 'Dr. Smith', note: 'Post-op observation initiated. IV fluids started.' }
+        ],
         createdAt: '2024-01-15T10:00:00Z',
         updatedAt: '2024-01-15T10:00:00Z',
     },
@@ -40,7 +48,7 @@ let ipdAdmissions = [
         roomNumber: '102',
         bedNumber: '1',
         roomChargesPerDay: 3000,
-        admissionDate: '2024-01-16',
+        admissionDate: dayjs().subtract(2, 'days').format('YYYY-MM-DD'),
         admissionTime: '11:30',
         estimatedDischargeDate: '2024-01-22',
         admissionReason: 'Fever and weakness',
@@ -53,6 +61,12 @@ let ipdAdmissions = [
         totalCost: 9000,
         paymentDetails: [{ id: 'PAY-2', date: '2024-01-16T11:30:00Z', amount: 1000, paymentMethod: 'card', description: 'Advance payment at admission' }],
         balanceDue: 8000,
+        vitals: [
+            { id: 'v10', date: '2024-01-16T11:45:00Z', bp: '130/85', pulse: 88, temp: 101.2, spo2: 97, weight: 65, notes: 'High fever noted' }
+        ],
+        clinicalNotes: [
+            { id: 'n10', date: '2024-01-16T11:50:00Z', author: 'Dr. Johnson', note: 'Patient presenting with high fever. Administered Panadol.' }
+        ],
         createdAt: '2024-01-16T11:30:00Z',
         updatedAt: '2024-01-16T11:30:00Z',
     },
@@ -217,6 +231,48 @@ export const updateFinancialDetails = async (id, financialEntries, newTotalCost)
                 reject(new Error('Admission not found'));
             }
         }, 1000);
+    });
+};
+
+export const recordVitals = async (id, vitalData) => {
+    return new Promise((resolve, reject) => {
+        setTimeout(() => {
+            const index = ipdAdmissions.findIndex((adm) => adm.id === id);
+            if (index !== -1) {
+                const newVital = {
+                    id: Date.now().toString(),
+                    date: new Date().toISOString(),
+                    ...vitalData
+                };
+                if (!ipdAdmissions[index].vitals) ipdAdmissions[index].vitals = [];
+                ipdAdmissions[index].vitals.unshift(newVital);
+                ipdAdmissions[index].updatedAt = new Date().toISOString();
+                resolve(newVital);
+            } else {
+                reject(new Error('Admission not found'));
+            }
+        }, 800);
+    });
+};
+
+export const addClinicalNote = async (id, noteData) => {
+    return new Promise((resolve, reject) => {
+        setTimeout(() => {
+            const index = ipdAdmissions.findIndex((adm) => adm.id === id);
+            if (index !== -1) {
+                const newNote = {
+                    id: Date.now().toString(),
+                    date: new Date().toISOString(),
+                    ...noteData
+                };
+                if (!ipdAdmissions[index].clinicalNotes) ipdAdmissions[index].clinicalNotes = [];
+                ipdAdmissions[index].clinicalNotes.unshift(newNote);
+                ipdAdmissions[index].updatedAt = new Date().toISOString();
+                resolve(newNote);
+            } else {
+                reject(new Error('Admission not found'));
+            }
+        }, 800);
     });
 };
 

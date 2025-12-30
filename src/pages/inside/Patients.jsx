@@ -54,48 +54,48 @@ const Patients = () => {
         queryFn: fetchAppointments,
     });
 
-           // Combine patients with their appointment status
-           const patientsWithAppointments = useMemo(() => {
-               return patientsData.map((patient) => {
-                   // Find appointments for this patient
-                   const patientAppointments = appointmentsData.filter((apt) => {
-                       const patientName = `${patient.firstName} ${patient.lastName}`;
-                       return apt.patientName === patientName || 
-                              (apt.patient && apt.patient.firstName === patient.firstName && apt.patient.lastName === patient.lastName) ||
-                              apt.patientId === patient.id ||
-                              apt.patient?.id === patient.id;
-                   });
-       
-                   // Get latest appointment (prioritize scheduled/confirmed, then by date)
-                   const latestAppointment = patientAppointments.length > 0 
-                       ? patientAppointments.sort((a, b) => {
-                           // Prioritize scheduled/confirmed appointments
-                           const aPriority = (a.status === 'scheduled' || a.status === 'confirmed') ? 1 : 0;
-                           const bPriority = (b.status === 'scheduled' || b.status === 'confirmed') ? 1 : 0;
-                           if (aPriority !== bPriority) {
-                               return bPriority - aPriority;
-                           }
-                           // Then sort by date
-                           const dateA = new Date(a.preferredDate || a.appointmentDate || 0);
-                           const dateB = new Date(b.preferredDate || b.appointmentDate || 0);
-                           return dateB - dateA;
-                       })[0]
-                       : null;
-       
-                   const hasScheduledOrConfirmed = patientAppointments.some(
-                       (apt) => apt.status === 'scheduled' || apt.status === 'confirmed'
-                   );
-       
-                   return {
-                       ...patient,
-                       appointmentCount: patientAppointments.length,
-                       latestAppointmentStatus: latestAppointment?.status || null,
-                       latestAppointmentDate: latestAppointment?.preferredDate || latestAppointment?.appointmentDate || null,
-                       latestAppointmentTime: latestAppointment?.appointmentTime || latestAppointment?.selectedTimeSlot || null,
-                       hasScheduledOrConfirmed,
-                   };
-               });
-           }, [patientsData, appointmentsData]);
+    // Combine patients with their appointment status
+    const patientsWithAppointments = useMemo(() => {
+        return patientsData.map((patient) => {
+            // Find appointments for this patient
+            const patientAppointments = appointmentsData.filter((apt) => {
+                const patientName = `${patient.firstName} ${patient.lastName}`;
+                return apt.patientName === patientName ||
+                    (apt.patient && apt.patient.firstName === patient.firstName && apt.patient.lastName === patient.lastName) ||
+                    apt.patientId === patient.id ||
+                    apt.patient?.id === patient.id;
+            });
+
+            // Get latest appointment (prioritize scheduled/confirmed, then by date)
+            const latestAppointment = patientAppointments.length > 0
+                ? patientAppointments.sort((a, b) => {
+                    // Prioritize scheduled/confirmed appointments
+                    const aPriority = (a.status === 'scheduled' || a.status === 'confirmed') ? 1 : 0;
+                    const bPriority = (b.status === 'scheduled' || b.status === 'confirmed') ? 1 : 0;
+                    if (aPriority !== bPriority) {
+                        return bPriority - aPriority;
+                    }
+                    // Then sort by date
+                    const dateA = new Date(a.preferredDate || a.appointmentDate || 0);
+                    const dateB = new Date(b.preferredDate || b.appointmentDate || 0);
+                    return dateB - dateA;
+                })[0]
+                : null;
+
+            const hasScheduledOrConfirmed = patientAppointments.some(
+                (apt) => apt.status === 'scheduled' || apt.status === 'confirmed'
+            );
+
+            return {
+                ...patient,
+                appointmentCount: patientAppointments.length,
+                latestAppointmentStatus: latestAppointment?.status || null,
+                latestAppointmentDate: latestAppointment?.preferredDate || latestAppointment?.appointmentDate || null,
+                latestAppointmentTime: latestAppointment?.appointmentTime || latestAppointment?.selectedTimeSlot || null,
+                hasScheduledOrConfirmed,
+            };
+        });
+    }, [patientsData, appointmentsData]);
 
     // Calculate statistics for analytics cards
     const patientStats = useMemo(() => {
@@ -203,7 +203,7 @@ const Patients = () => {
                             </div>
                             {record.latestAppointmentTime && (
                                 <div style={{ fontSize: '12px', color: theme.colors.text.secondary }}>
-                                    {record.latestAppointmentTime.includes('AM') || record.latestAppointmentTime.includes('PM') 
+                                    {record.latestAppointmentTime.includes('AM') || record.latestAppointmentTime.includes('PM')
                                         ? record.latestAppointmentTime
                                         : (() => {
                                             const [hours, minutes] = record.latestAppointmentTime.split(':');

@@ -124,7 +124,7 @@ const Nurses = () => {
             acc[nurse.department] = (acc[nurse.department] || 0) + 1;
             return acc;
         }, {});
-        
+
         // Sample chart data for analytics cards
         const sampleChartData = [
             { grey: 60, red: 40 },

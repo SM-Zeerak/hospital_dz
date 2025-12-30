@@ -24,7 +24,13 @@ import Appointments from '@modules/inside/Appointments';
 import AppointmentDetail from '@modules/inside/AppointmentDetail';
 import Attendance from '@modules/inside/Attendance';
 import AttendanceDetail from '@modules/inside/AttendanceDetail';
-import Finance from '@modules/inside/Finance';
+import FinanceDashboard from '@modules/inside/finance/FinanceDashboard';
+import Billing from '@modules/inside/finance/Billing';
+import Expenses from '@modules/inside/finance/Expenses';
+import Insurance from '@modules/inside/finance/Insurance';
+import Payments from '@modules/inside/finance/Payments';
+import Reports from '@modules/inside/finance/Reports';
+import Payroll from '@modules/inside/finance/Payroll';
 
 export const router = createBrowserRouter([
     {
@@ -237,7 +243,79 @@ export const router = createBrowserRouter([
             <RequireAuth>
                 <Inside>
                     <RequireAbility can={[['read', 'Finance']]}>
-                        <Finance />
+                        <FinanceDashboard />
+                    </RequireAbility>
+                </Inside>
+            </RequireAuth>
+        ),
+    },
+    {
+        path: '/finance/billing',
+        element: (
+            <RequireAuth>
+                <Inside>
+                    <RequireAbility can={[['read', 'Finance']]}>
+                        <Billing />
+                    </RequireAbility>
+                </Inside>
+            </RequireAuth>
+        ),
+    },
+    {
+        path: '/finance/expenses',
+        element: (
+            <RequireAuth>
+                <Inside>
+                    <RequireAbility can={[['read', 'Finance']]}>
+                        <Expenses />
+                    </RequireAbility>
+                </Inside>
+            </RequireAuth>
+        ),
+    },
+    {
+        path: '/finance/insurance',
+        element: (
+            <RequireAuth>
+                <Inside>
+                    <RequireAbility can={[['read', 'Finance']]}>
+                        <Insurance />
+                    </RequireAbility>
+                </Inside>
+            </RequireAuth>
+        ),
+    },
+    {
+        path: '/finance/payments',
+        element: (
+            <RequireAuth>
+                <Inside>
+                    <RequireAbility can={[['read', 'Finance']]}>
+                        <Payments />
+                    </RequireAbility>
+                </Inside>
+            </RequireAuth>
+        ),
+    },
+    {
+        path: '/finance/reports',
+        element: (
+            <RequireAuth>
+                <Inside>
+                    <RequireAbility can={[['read', 'Finance']]}>
+                        <Reports />
+                    </RequireAbility>
+                </Inside>
+            </RequireAuth>
+        ),
+    },
+    {
+        path: '/finance/payroll',
+        element: (
+            <RequireAuth>
+                <Inside>
+                    <RequireAbility can={[['read', 'Finance']]}>
+                        <Payroll />
                     </RequireAbility>
                 </Inside>
             </RequireAuth>
@@ -252,4 +330,3 @@ export const router = createBrowserRouter([
         ),
     },
 ]);
-

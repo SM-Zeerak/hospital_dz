@@ -66,7 +66,7 @@ const RoomManagement = () => {
         const available = roomsData.filter((room) => room.status === 'available').length;
         const reserved = roomsData.filter((room) => room.status === 'reserved').length;
         const underMaintenance = roomsData.filter((room) => room.status === 'under-maintenance').length;
-        
+
         const sampleChartData = [
             { grey: 60, red: 40 },
             { grey: 70, red: 30 },

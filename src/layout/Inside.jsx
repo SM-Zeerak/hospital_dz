@@ -18,6 +18,9 @@ import {
     HiOutlineOfficeBuilding,
     HiOutlineUsers,
     HiOutlineClock,
+    HiOutlineCurrencyDollar,
+    HiOutlineCash,
+    HiOutlineDocumentText,
 } from 'react-icons/hi';
 import { MdPalette } from 'react-icons/md';
 import { useUIStore } from '@stores/ui.store';
@@ -191,11 +194,55 @@ const Inside = ({ children }) => {
             ],
         },
         {
-            key: '/finance',
+            key: 'finance',
             icon: <HiOutlineClock />,
             label: 'Finance',
             permission: 'view_finance',
             role: null,
+            children: [
+                {
+                    key: '/finance', // Dashboard
+                    icon: <HiOutlineViewGrid />,
+                    label: 'Dashboard',
+                    permission: 'view_finance',
+                    role: null,
+                },
+                {
+                    key: '/finance/billing',
+                    icon: <HiOutlineCurrencyDollar />,
+                    label: 'Billing',
+                    permission: 'view_finance', // Or view_billing if separating permissions
+                    role: null,
+                },
+                {
+                    key: '/finance/expenses',
+                    icon: <HiOutlineCash />,
+                    label: 'Expenses',
+                    permission: 'view_finance',
+                    role: null,
+                },
+                {
+                    key: '/finance/insurance',
+                    icon: <HiOutlineOfficeBuilding />, // Shield icon equivalent not imported, utilizing office building for now or existing icon
+                    label: 'Insurance',
+                    permission: 'view_finance',
+                    role: null,
+                },
+                {
+                    key: '/finance/payments',
+                    icon: <HiOutlineCash />,
+                    label: 'Payments',
+                    permission: 'view_finance',
+                    role: null,
+                },
+                {
+                    key: '/finance/reports',
+                    icon: <HiOutlineDocumentText />, // Need to import this
+                    label: 'Reports',
+                    permission: 'view_finance',
+                    role: null,
+                },
+            ],
         },
     ];
 
@@ -394,6 +441,36 @@ const Inside = ({ children }) => {
         window.location.href = 'mailto:admin@example.com?subject=Password Compromise Alert';
     };
 
+    const [openKeys, setOpenKeys] = useState([]);
+
+    // Update openKeys based on current path when location changes
+    useEffect(() => {
+        const path = location.pathname;
+        const newOpenKeys = [];
+        if (path.startsWith('/rooms') || path.startsWith('/ipd')) {
+            newOpenKeys.push('ipd');
+        } else if (path.startsWith('/doctors') || path.startsWith('/staff') || path.startsWith('/nurses') || path.startsWith('/attendance')) {
+            newOpenKeys.push('employees');
+        } else if (path.startsWith('/finance')) {
+            newOpenKeys.push('finance');
+        }
+        setOpenKeys((prev) => [...new Set([...prev, ...newOpenKeys])]);
+    }, [location.pathname]);
+
+    const onOpenChange = (keys) => {
+        // Latest open key
+        const latestOpenKey = keys.find((key) => openKeys.indexOf(key) === -1);
+
+        // List of root submenu keys
+        const rootSubmenuKeys = ['employees', 'ipd', 'finance'];
+
+        if (rootSubmenuKeys.indexOf(latestOpenKey) === -1) {
+            setOpenKeys(keys);
+        } else {
+            setOpenKeys(latestOpenKey ? [latestOpenKey] : []);
+        }
+    };
+
     return (
         <InsideLayoutContainer $bannerHeight={bannerHeight}>
             <AlertBanner
@@ -441,11 +518,8 @@ const Inside = ({ children }) => {
                         theme="dark"
                         mode="inline"
                         selectedKeys={[location.pathname]}
-                        openKeys={
-                            location.pathname.startsWith('/rooms') || location.pathname.startsWith('/ipd') ? ['ipd'] :
-                                location.pathname.startsWith('/doctors') || location.pathname.startsWith('/staff') || location.pathname.startsWith('/nurses') || location.pathname.startsWith('/attendance') ? ['employees'] :
-                                    undefined
-                        }
+                        openKeys={openKeys}
+                        onOpenChange={onOpenChange}
                         items={menuItems}
                         onClick={({ key }) => {
                             // Only navigate if it's a route (starts with /)
@@ -514,11 +588,8 @@ const Inside = ({ children }) => {
                         theme="dark"
                         mode="inline"
                         selectedKeys={[location.pathname]}
-                        openKeys={
-                            location.pathname.startsWith('/rooms') || location.pathname.startsWith('/ipd') ? ['ipd'] :
-                                location.pathname.startsWith('/doctors') || location.pathname.startsWith('/staff') || location.pathname.startsWith('/nurses') || location.pathname.startsWith('/attendance') ? ['employees'] :
-                                    undefined
-                        }
+                        openKeys={openKeys}
+                        onOpenChange={onOpenChange}
                         items={menuItems}
                         onClick={({ key }) => {
                             // Only navigate if it's a route (starts with /)

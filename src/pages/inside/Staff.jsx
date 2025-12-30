@@ -139,7 +139,7 @@ const Staff = () => {
             acc[staff.department] = (acc[staff.department] || 0) + 1;
             return acc;
         }, {});
-        
+
         // Sample chart data for analytics cards
         const sampleChartData = [
             { grey: 60, red: 40 },

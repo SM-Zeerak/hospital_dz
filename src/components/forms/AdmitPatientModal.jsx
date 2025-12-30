@@ -118,8 +118,6 @@ const AdmitPatientModal = ({ isOpen, onClose, onSubmit }) => {
                 admissionDate: dayjs(),
                 admissionTime: dayjs().format('HH:mm'),
             });
-        } else {
-            resetForm();
         }
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [isOpen]);
@@ -193,7 +191,7 @@ const AdmitPatientModal = ({ isOpen, onClose, onSubmit }) => {
     const handleSubmit = async (values) => {
         const formValues = form.getFieldsValue();
         const validationErrors = {};
-        
+
         // Validate patient selection or new patient data
         if (isNewPatient) {
             if (!formValues.patientName) validationErrors.patientName = 'Patient name is required';
@@ -202,7 +200,7 @@ const AdmitPatientModal = ({ isOpen, onClose, onSubmit }) => {
         } else {
             if (!formValues.patientId && !selectedPatient) validationErrors.patientId = 'Please select a patient';
         }
-        
+
         if (!formValues.doctorId && !selectedDoctor) validationErrors.doctorId = 'Please select a doctor';
         if (!formValues.roomId) validationErrors.roomId = 'Please select a room';
         if (!formValues.bedNumber) validationErrors.bedNumber = 'Bed number is required';
@@ -223,7 +221,7 @@ const AdmitPatientModal = ({ isOpen, onClose, onSubmit }) => {
         try {
             let patientId = formValues.patientId;
             let patientName = formValues.patientName;
-            
+
             // If creating a new patient, create it first
             if (isNewPatient && !selectedPatient) {
                 try {
@@ -233,7 +231,7 @@ const AdmitPatientModal = ({ isOpen, onClose, onSubmit }) => {
                         phone: formValues.patientPhone || '',
                         gender: formValues.patientGender || '',
                     };
-                    
+
                     const newPatient = await createPatientMutation.mutateAsync(newPatientData);
                     patientId = newPatient.id;
                     patientName = `${newPatient.firstName} ${newPatient.lastName}`.trim();
@@ -420,9 +418,9 @@ const AdmitPatientModal = ({ isOpen, onClose, onSubmit }) => {
                                 </>
                             ) : selectedPatient ? (
                                 <FormFullWidthField>
-                                    <Container 
-                                        $padding={theme.spacing.md} 
-                                        $backgroundColor={theme.colors.background.light} 
+                                    <Container
+                                        $padding={theme.spacing.md}
+                                        $backgroundColor={theme.colors.background.light}
                                         $borderRadius={theme.borderRadius.md}
                                         $border={`1px solid ${theme.colors.border}`}
                                         $display="flex"

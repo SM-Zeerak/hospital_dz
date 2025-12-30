@@ -1,15 +1,13 @@
 // Attendance management page with calendar-based marking and salary tracking
-
 import { useState } from 'react';
 import { Space, Tag, Avatar, Modal, Form } from 'antd';
-import { HiOutlineRefresh, HiOutlineCog } from 'react-icons/hi';
+import { HiOutlineRefresh, HiOutlineCog, HiOutlineUsers, HiOutlineCalendar, HiOutlineClock, HiOutlineChartBar, HiOutlineCheckCircle, HiOutlineXCircle } from 'react-icons/hi';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useNavigate } from 'react-router-dom';
 import dayjs from 'dayjs';
 import TableContainer from '@components/ui/TableContainer';
 import Button from '@components/ui/Button';
 import DatePicker from '@components/ui/DatePicker';
-import Input from '@components/ui/Input';
 import Container from '@components/ui/Container';
 import AnalyticsCard from '@components/ui/analytics/AnalyticsCard';
 import FormWrapper from '@components/ui/FormWrapper';
@@ -89,8 +87,6 @@ const Attendance = () => {
         setIsSalaryCycleModalOpen(true);
     };
 
-
-
     const columns = [
         {
             title: 'STAFF INFO',
@@ -99,10 +95,10 @@ const Attendance = () => {
                 <Space>
                     <Avatar>{record.name ? record.name.charAt(0).toUpperCase() : 'S'}</Avatar>
                     <div>
-                        <div style={{ fontWeight: 600, color: theme.colors.text.primary }}>
+                        <div style={{ fontWeight: 600, color: '#111827' }}>
                             {record.name || 'N/A'}
                         </div>
-                        <div style={{ fontSize: '12px', color: theme.colors.text.secondary }}>
+                        <div style={{ fontSize: '12px', color: '#6B7280' }}>
                             {record.staffIdCode || 'N/A'} • {record.cnic || 'N/A'}
                         </div>
                     </div>
@@ -160,31 +156,19 @@ const Attendance = () => {
             width: 140,
             responsive: ['lg'],
             render: (_, record) => (
-                <span style={{ color: theme.colors.text.primary, whiteSpace: 'nowrap' }}>
+                <span style={{ color: '#111827', whiteSpace: 'nowrap' }}>
                     {formatPKR(record.monthlySalary || 0)}
                 </span>
             ),
         },
         {
-            title: 'SALARY TILL TODAY',
+            title: 'TOTAL DUE',
             key: 'salaryTillToday',
             align: 'right',
             width: 140,
             render: (_, record) => (
-                <span style={{ color: theme.colors.primary, whiteSpace: 'nowrap' }}>
+                <span style={{ color: '#4F46E5', fontWeight: 600, whiteSpace: 'nowrap' }}>
                     {formatPKR(record.salaryTillToday || 0)}
-                </span>
-            ),
-        },
-        {
-            title: 'ADVANCE SALARY',
-            key: 'advanceSalary',
-            align: 'right',
-            width: 130,
-            responsive: ['lg'],
-            render: (_, record) => (
-                <span style={{ color: theme.colors.text.primary, whiteSpace: 'nowrap' }}>
-                    {formatPKR(record.advanceSalary || 0)}
                 </span>
             ),
         },
@@ -194,7 +178,7 @@ const Attendance = () => {
             align: 'right',
             width: 120,
             render: (_, record) => (
-                <span style={{ color: theme.colors.error, whiteSpace: 'nowrap' }}>
+                <span style={{ color: '#EF4444', whiteSpace: 'nowrap' }}>
                     {formatPKR(record.balance || 0)}
                 </span>
             ),
@@ -204,30 +188,39 @@ const Attendance = () => {
     return (
         <AttendanceContainer>
             <AttendanceHeader>
-                <AttendanceTitle>Staff Attendance</AttendanceTitle>
-                <AttendanceHeaderActions>
-                    <DatePicker
-                        picker="month"
-                        value={selectedDate}
-                        onChange={(date) => setSelectedDate(date || dayjs())}
-                        size="large"
-                        $width="200px"
-                    />
-                    <Button
-                        icon={<HiOutlineRefresh />}
-                        onClick={handleRefresh}
-                        size="large"
-                    >
-                        Refresh
-                    </Button>
-                    <AttendanceActionButtons>
-                        <SalaryButton
-                            $active={activeSalaryView === 'cycle'}
-                            onClick={() => setActiveSalaryView('cycle')}
-                            icon={<HiOutlineCog />}
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', width: '100%' }}>
+                    <div>
+                        <AttendanceTitle style={{ fontFamily: "'Montserrat Alternates', sans-serif" }}>Attendance & Payroll</AttendanceTitle>
+                        <p style={{ color: '#6B7280', margin: 0 }}>Track staff presence and salary distributions</p>
+                    </div>
+                    <AttendanceHeaderActions>
+                        <DatePicker
+                            picker="month"
+                            value={selectedDate}
+                            onChange={(date) => setSelectedDate(date || dayjs())}
+                            size="large"
+                            $width="200px"
+                        />
+                        <Button
+                            icon={<HiOutlineRefresh />}
+                            onClick={handleRefresh}
                             size="large"
                         >
-                            Salary Cycle
+                            Refresh
+                        </Button>
+                    </AttendanceHeaderActions>
+                </div>
+            </AttendanceHeader>
+
+            <Container $marginTop={0}>
+                <div style={{ marginBottom: '24px' }}>
+                    <AttendanceActionButtons>
+                        <SalaryButton
+                            $active={activeSalaryView === 'distribution'}
+                            onClick={() => setActiveSalaryView('distribution')}
+                            size="large"
+                        >
+                            Salary Distribution
                         </SalaryButton>
                         <SalaryButton
                             $active={activeSalaryView === 'summary'}
@@ -237,47 +230,71 @@ const Attendance = () => {
                             Salary Summary
                         </SalaryButton>
                         <SalaryButton
-                            $active={activeSalaryView === 'distribution'}
-                            onClick={() => setActiveSalaryView('distribution')}
+                            $active={activeSalaryView === 'cycle'}
+                            onClick={() => setActiveSalaryView('cycle')}
+                            icon={<HiOutlineCog />}
                             size="large"
                         >
-                            Salary Distribution
+                            Cycle Settings
                         </SalaryButton>
                     </AttendanceActionButtons>
-                </AttendanceHeaderActions>
-            </AttendanceHeader>
+                </div>
 
-            <Container $marginTop={24}>
-                <KPICardsGrid $columns={6}>
+                <KPICardsGrid $columns={3}>
                     <AnalyticsCard
-                        title="Total Staff"
+                        title="Active Staff"
                         value={(statsData?.totalStaff || 0).toString()}
-                        icon="👥"
+                        change={{
+                            value: '1.2%',
+                            isPositive: true,
+                            text: 'retention rate'
+                        }}
+                        icon={<HiOutlineUsers />}
+                        iconBgColor="#EFF6FF"
+                        iconColor="#3B82F6"
                     />
                     <AnalyticsCard
-                        title="Total Days in Month"
-                        value={(statsData?.totalDays || 0).toString()}
-                        icon="📅"
+                        title="Avg Attendance"
+                        value={`${(statsData?.averageAttendance || 0).toFixed(1)}%`}
+                        change={{
+                            value: '0.5%',
+                            isPositive: true,
+                            text: 'consistency'
+                        }}
+                        icon={<HiOutlineChartBar />}
+                        iconBgColor="#ECFDF5"
+                        iconColor="#10B981"
                     />
                     <AnalyticsCard
                         title="Days Elapsed"
                         value={(statsData?.daysElapsed || 0).toString()}
-                        icon="⏱️"
-                    />
-                    <AnalyticsCard
-                        title="Average Attendance"
-                        value={`${(statsData?.averageAttendance || 0).toFixed(1)}%`}
-                        icon="📊"
+                        icon={<HiOutlineClock />}
+                        iconBgColor="#F5F3FF"
+                        iconColor="#8B5CF6"
+                        statusLabel={`${(statsData?.totalDays || 0) - (statsData?.daysElapsed || 0)} Remaining`}
                     />
                     <AnalyticsCard
                         title="Present Today"
                         value={(statsData?.presentToday || 0).toString()}
-                        icon="✅"
+                        icon={<HiOutlineCheckCircle />}
+                        iconBgColor="#F0FDF4"
+                        iconColor="#22C55E"
                     />
                     <AnalyticsCard
                         title="Absent Today"
                         value={(statsData?.absentToday || 0).toString()}
-                        icon="❌"
+                        icon={<HiOutlineXCircle />}
+                        iconBgColor="#FEF2F2"
+                        iconColor="#EF4444"
+                        statusLabel="Critical"
+                        statusType="error"
+                    />
+                    <AnalyticsCard
+                        title="Month Cycle"
+                        value={(statsData?.totalDays || 0).toString()}
+                        icon={<HiOutlineCalendar />}
+                        iconBgColor="#FFFBEB"
+                        iconColor="#F59E0B"
                     />
                 </KPICardsGrid>
             </Container>
@@ -285,7 +302,7 @@ const Attendance = () => {
             {activeSalaryView === 'distribution' && (
                 <Container $marginTop={24}>
                     <TableContainer
-                        title="Staff Attendance"
+                        title="Attendance Matrix"
                         showSearch={true}
                         searchPlaceholder="Search by name, staff ID, or CNIC..."
                         dataSource={attendanceData}
@@ -304,115 +321,98 @@ const Attendance = () => {
                         }}
                     />
                 </Container>
-            )
-            }
+            )}
 
-            {
-                activeSalaryView === 'summary' && (
-                    <Container $marginTop={24}>
-                        <TableContainer
-                            title="Salary Summary"
-                            showSearch={true}
-                            searchPlaceholder="Search by name, staff ID..."
-                            dataSource={attendanceData.map((record) => ({
-                                ...record,
-                                perDaySalary: record.monthlySalary / (record.workingDaysPerMonth || 30),
-                                calculatedSalary: record.present * (record.monthlySalary / (record.workingDaysPerMonth || 30)),
-                            }))}
-                            columns={[
-                                {
-                                    title: 'STAFF INFO',
-                                    key: 'staffInfo',
-                                    render: (_, record) => (
-                                        <Space>
-                                            <Avatar>{record.name ? record.name.charAt(0).toUpperCase() : 'S'}</Avatar>
-                                            <div>
-                                                <div style={{ fontWeight: 600, color: theme.colors.text.primary }}>
-                                                    {record.name || 'N/A'}
-                                                </div>
-                                                <div style={{ fontSize: '12px', color: theme.colors.text.secondary }}>
-                                                    {record.staffIdCode || 'N/A'}
-                                                </div>
+            {activeSalaryView === 'summary' && (
+                <Container $marginTop={24}>
+                    <TableContainer
+                        title="Calculated Payroll"
+                        showSearch={true}
+                        searchPlaceholder="Search by name, staff ID..."
+                        dataSource={attendanceData.map((record) => ({
+                            ...record,
+                            perDaySalary: record.monthlySalary / (record.workingDaysPerMonth || 30),
+                            calculatedSalary: record.present * (record.monthlySalary / (record.workingDaysPerMonth || 30)),
+                        }))}
+                        columns={[
+                            {
+                                title: 'STAFF INFO',
+                                key: 'staffInfo',
+                                render: (_, record) => (
+                                    <Space>
+                                        <Avatar>{record.name ? record.name.charAt(0).toUpperCase() : 'S'}</Avatar>
+                                        <div>
+                                            <div style={{ fontWeight: 600, color: '#111827' }}>
+                                                {record.name || 'N/A'}
                                             </div>
-                                        </Space>
-                                    ),
-                                },
-                                {
-                                    title: 'MONTHLY SALARY',
-                                    key: 'monthlySalary',
-                                    align: 'right',
-                                    render: (_, record) => formatPKR(record.monthlySalary || 0),
-                                },
-                                {
-                                    title: 'PER DAY',
-                                    key: 'perDaySalary',
-                                    align: 'right',
-                                    render: (_, record) => formatPKR(record.perDaySalary || 0),
-                                },
-                                {
-                                    title: 'PRESENT DAYS',
-                                    key: 'present',
-                                    align: 'center',
-                                    render: (_, record) => (
-                                        <Tag color="success">{record.present || 0}</Tag>
-                                    ),
-                                },
-                                {
-                                    title: 'CALCULATED SALARY',
-                                    key: 'calculatedSalary',
-                                    align: 'right',
-                                    render: (_, record) => (
-                                        <span style={{ color: theme.colors.primary, fontWeight: 600 }}>
-                                            {formatPKR(record.calculatedSalary || 0)}
-                                        </span>
-                                    ),
-                                },
-                            ]}
-                            rowKey="id"
-                            loading={isLoading}
-                            pagination={{
-                                pageSize: 10,
-                                showSizeChanger: false,
-                                showQuickJumper: false,
-                                responsive: true,
-                            }}
-                        />
-                    </Container>
-                )
-            }
+                                            <div style={{ fontSize: '12px', color: '#6B7280' }}>
+                                                {record.staffIdCode || 'N/A'}
+                                            </div>
+                                        </div>
+                                    </Space>
+                                ),
+                            },
+                            {
+                                title: 'MONTHLY SALARY',
+                                key: 'monthlySalary',
+                                align: 'right',
+                                render: (_, record) => formatPKR(record.monthlySalary || 0),
+                            },
+                            {
+                                title: 'RESENT DAYS',
+                                key: 'present',
+                                align: 'center',
+                                render: (_, record) => (
+                                    <Tag color="success">{record.present || 0}</Tag>
+                                ),
+                            },
+                            {
+                                title: 'PAYOUT AMOUNT',
+                                key: 'calculatedSalary',
+                                align: 'right',
+                                render: (_, record) => (
+                                    <span style={{ color: '#4F46E5', fontWeight: 600 }}>
+                                        {formatPKR(record.calculatedSalary || 0)}
+                                    </span>
+                                ),
+                            },
+                        ]}
+                        rowKey="id"
+                        loading={isLoading}
+                        pagination={{
+                            pageSize: 10,
+                            showSizeChanger: false,
+                            showQuickJumper: false,
+                            responsive: true,
+                        }}
+                    />
+                </Container>
+            )}
 
-            {
-                activeSalaryView === 'cycle' && (
-                    <Container $marginTop={24}>
-                        <div style={{ padding: theme.spacing.xl, textAlign: 'center' }}>
-                            <p style={{ fontSize: '16px', color: theme.colors.text.secondary }}>
-                                Salary cycle starts from: <strong>{salaryCycleStartDate.format('MMMM DD, YYYY')}</strong>
-                            </p>
-                            <Button
-                                type="primary"
-                                onClick={handleSalaryCycleClick}
-                                size="large"
-                                style={{ marginTop: theme.spacing.md }}
-                            >
-                                Change Salary Cycle Date
-                            </Button>
-                        </div>
-                    </Container>
-                )
-            }
+            {activeSalaryView === 'cycle' && (
+                <Container $marginTop={24}>
+                    <div style={{ padding: '60px', textAlign: 'center', background: '#fff', borderRadius: '12px' }}>
+                        <p style={{ fontSize: '18px', color: '#4B5563', marginBottom: '24px' }}>
+                            Current Salary Cycle: <strong style={{ color: '#111827' }}>{salaryCycleStartDate.format('MMMM DD, YYYY')}</strong>
+                        </p>
+                        <Button
+                            type="primary"
+                            onClick={handleSalaryCycleClick}
+                            size="large"
+                        >
+                            Configure Cycle Date
+                        </Button>
+                    </div>
+                </Container>
+            )}
 
             <Modal
-                title="Set Salary Cycle"
+                title="Salary Cycle Configuration"
                 open={isSalaryCycleModalOpen}
                 onCancel={handleSalaryCycleCancel}
                 footer={null}
                 width={500}
                 destroyOnClose
-                styles={{
-                    body: {
-                        padding: theme.spacing.lg,
-                    },
-                }}
             >
                 <FormWrapper>
                     <Form
@@ -421,12 +421,12 @@ const Attendance = () => {
                         onFinish={handleSalaryCycleSubmit}
                         autoComplete="off"
                     >
-                        <FormSectionTitle>Salary Cycle Configuration</FormSectionTitle>
+                        <FormSectionTitle>Cycle Settings</FormSectionTitle>
                         <FormFieldsGrid>
                             <Form.Item
                                 name="startDate"
-                                label="Salary Cycle Start Date"
-                                rules={[{ required: true, message: 'Please select salary cycle start date!' }]}
+                                label="Cycle Start Date"
+                                rules={[{ required: true, message: 'Please select cycle start date!' }]}
                             >
                                 <DatePicker
                                     $width="100%"
@@ -440,17 +440,16 @@ const Attendance = () => {
                         <FormActionsContainer>
                             <FormActionsSpace>
                                 <Button type="default" onClick={handleSalaryCycleCancel} size="large">
-                                    Cancel
+                                    Close
                                 </Button>
                                 <Button type="primary" htmlType="submit" size="large">
-                                    Save
+                                    Update Cycle
                                 </Button>
                             </FormActionsSpace>
                         </FormActionsContainer>
                     </Form>
                 </FormWrapper>
             </Modal>
-
         </AttendanceContainer >
     );
 };

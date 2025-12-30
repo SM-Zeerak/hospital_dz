@@ -43,7 +43,7 @@ import styled from 'styled-components';
  * @param {string} $zIndex - The z index of the container
  * @param {string} $overflow - The overflow of the container
  * @param {string} $cursor - The cursor of the container
- * @param {string} $opacity - The opacity of the container
+ * @param {boolean} $shadow - Whether the container has a shadow
  * @param {Object} props - The props of the container
  */
 export const Container = ({
@@ -88,8 +88,12 @@ export const Container = ({
     $overflow,
     $cursor,
     $opacity,
+    $shadow,
+    shadow, // Destructure to prevent leaking to DOM
     ...props
 }) => {
+    // Support both shadow and $shadow props for backward compatibility
+    const hasShadow = $shadow || shadow === true || shadow === 'true';
     return (
         <StyledContainer
             $display={$display}
@@ -132,6 +136,7 @@ export const Container = ({
             $overflow={$overflow}
             $cursor={$cursor}
             $opacity={$opacity}
+            $shadow={hasShadow}
             {...props}
         >
             {children}
@@ -189,6 +194,12 @@ export const StyledContainer = styled.div`
     ${({ $overflow }) => $overflow && `overflow: ${$overflow};`}
     ${({ $cursor }) => $cursor && `cursor: ${$cursor};`}
     ${({ $opacity }) => $opacity !== undefined && `opacity: ${$opacity};`}
+    
+    ${({ $shadow }) => $shadow && `
+        box-shadow: 0 4px 6px -1px rgb(0 0 0 / 0.1), 0 2px 4px -2px rgb(0 0 0 / 0.1);
+        background: #ffffff;
+        border-radius: 12px;
+    `}
 `;
 
 Container.propTypes = {
@@ -233,6 +244,7 @@ Container.propTypes = {
     $overflow: PropTypes.string,
     $cursor: PropTypes.string,
     $opacity: PropTypes.string,
+    $shadow: PropTypes.bool,
 };
 
 export default Container;

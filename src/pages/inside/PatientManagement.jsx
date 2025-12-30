@@ -72,7 +72,7 @@ const PatientManagement = () => {
             acc[patient.roomType] = (acc[patient.roomType] || 0) + 1;
             return acc;
         }, {});
-        
+
         // Sample chart data for analytics cards
         const sampleChartData = [
             { grey: 60, red: 40 },
@@ -124,7 +124,7 @@ const PatientManagement = () => {
         try {
             // Get selected room details
             const selectedRoom = roomsData.find((room) => room.id === values.roomId);
-            
+
             // Format date and time if they are dayjs objects
             const formattedValues = {
                 ...values,

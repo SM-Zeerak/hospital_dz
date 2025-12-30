@@ -1,9 +1,9 @@
 // IPD (In-Patient Department) patients management page
-
 import { useState, useMemo } from 'react';
 import { Tag, Space, Button as AntdButton } from 'antd';
-import { HiPlus, HiOutlineEye, HiOutlineCurrencyDollar, HiOutlineLogout, HiOutlinePrinter, HiOutlineSearch } from 'react-icons/hi';
+import { HiPlus, HiOutlineEye, HiOutlineCurrencyDollar, HiOutlineLogout, HiOutlinePrinter, HiOutlineSearch, HiOutlineUsers, HiOutlineCheckCircle, HiOutlineDocumentText, HiOutlineTrendingUp, HiOutlineExclamationCircle } from 'react-icons/hi';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
+import { useNavigate } from 'react-router-dom';
 import dayjs from 'dayjs';
 import TableContainer from '@components/ui/TableContainer';
 import Button from '@components/ui/Button';
@@ -23,6 +23,7 @@ const IPDPatients = () => {
     const [searchTerm, setSearchTerm] = useState('');
     const [filterStatus, setFilterStatus] = useState('all');
     const [isAdmitModalOpen, setIsAdmitModalOpen] = useState(false);
+    const navigate = useNavigate();
     const queryClient = useQueryClient();
 
     const { data: admissionsData = [], isLoading } = useQuery({
@@ -40,7 +41,6 @@ const IPDPatients = () => {
         queryFn: fetchDoctors,
     });
 
-    // Populate admissions with patient and doctor data
     const populatedAdmissions = useMemo(() => {
         return admissionsData.map((admission) => {
             const patient = patientsData.find((p) => p.id === admission.patientId);
@@ -53,11 +53,9 @@ const IPDPatients = () => {
         });
     }, [admissionsData, patientsData, doctorsData]);
 
-    // Filter admissions
     const filteredAdmissions = useMemo(() => {
         let filtered = populatedAdmissions;
 
-        // Search filter
         if (searchTerm) {
             const lowerSearch = searchTerm.toLowerCase();
             filtered = filtered.filter((admission) =>
@@ -70,7 +68,6 @@ const IPDPatients = () => {
             );
         }
 
-        // Status filter
         if (filterStatus !== 'all') {
             filtered = filtered.filter((admission) => admission.status === filterStatus);
         }
@@ -78,7 +75,6 @@ const IPDPatients = () => {
         return filtered;
     }, [populatedAdmissions, searchTerm, filterStatus]);
 
-    // Calculate statistics
     const stats = useMemo(() => {
         const total = admissionsData.length;
         const active = admissionsData.filter((a) => a.status === 'active').length;
@@ -86,22 +82,12 @@ const IPDPatients = () => {
         const totalRevenue = admissionsData.reduce((sum, a) => sum + (a.totalCost || 0), 0);
         const pendingPayments = admissionsData.reduce((sum, a) => sum + (a.balanceDue > 0 ? a.balanceDue : 0), 0);
 
-        const sampleChartData = [
-            { grey: 60, red: 40 },
-            { grey: 70, red: 30 },
-            { grey: 50, red: 50 },
-            { grey: 80, red: 20 },
-            { grey: 65, red: 35 },
-            { grey: 75, red: 25 },
-        ];
-
         return {
             total,
             active,
             discharged,
             totalRevenue,
             pendingPayments,
-            chartData: sampleChartData,
         };
     }, [admissionsData]);
 
@@ -140,15 +126,15 @@ const IPDPatients = () => {
     };
 
     const columns = [
-                {
-                    title: 'Admission #',
-                    key: 'admissionNumber',
-                    render: (_, record) => (
-                        <Text $fontWeight="600" $color={theme.colors.primary}>
-                            {record.admissionNumber || 'N/A'}
-                        </Text>
-                    ),
-                },
+        {
+            title: 'Admit #',
+            key: 'admissionNumber',
+            render: (_, record) => (
+                <Text $fontWeight="600" $color="#4F46E5">
+                    {record.admissionNumber || 'N/A'}
+                </Text>
+            ),
+        },
         {
             title: 'Patient',
             key: 'patient',
@@ -158,69 +144,32 @@ const IPDPatients = () => {
                     : record.patientName || 'N/A';
                 const patientPhone = record.patient?.phone || '';
                 return (
-                    <Container $display="flex" $flexDirection="column" $gap={theme.spacing.xs}>
-                        <Text $fontWeight="500" $color={theme.colors.text.primary}>{patientName}</Text>
+                    <Container $display="flex" $flexDirection="column" $gap="2px">
+                        <Text $fontWeight="500" $color="#111827">{patientName}</Text>
                         {patientPhone && (
-                            <Text $fontSize="12px" $color={theme.colors.text.secondary}>{patientPhone}</Text>
+                            <Text $fontSize="12px" $color="#6B7280">{patientPhone}</Text>
                         )}
                     </Container>
                 );
             },
         },
         {
-            title: 'Doctor',
+            title: 'Managing Doctor',
             key: 'doctor',
             render: (_, record) => {
                 const doctorName = record.doctor
                     ? `Dr. ${record.doctor.firstName || ''} ${record.doctor.lastName || ''}`.trim()
                     : record.doctorName || 'Not assigned';
-                return <span>{doctorName}</span>;
+                return <span style={{ color: '#374151' }}>{doctorName}</span>;
             },
             responsive: ['md'],
-        },
-        {
-            title: 'Room / Bed',
-            key: 'roomBed',
-            render: (_, record) => (
-                <span>
-                    {record.roomNumber || 'N/A'} / {record.bedNumber || 'N/A'}
-                </span>
-            ),
-            responsive: ['md'],
-        },
-        {
-            title: 'Admission Date',
-            key: 'admissionDate',
-            render: (_, record) => {
-                if (!record.admissionDate) return 'N/A';
-                return (
-                    <Container $display="flex" $flexDirection="column" $gap={theme.spacing.xs}>
-                        <Text>{dayjs(record.admissionDate).format('MMM DD, YYYY')}</Text>
-                        {record.admissionTime && (
-                            <Text $fontSize="12px" $color={theme.colors.text.secondary}>
-                                {record.admissionTime}
-                            </Text>
-                        )}
-                    </Container>
-                );
-            },
-            responsive: ['lg'],
-        },
-        {
-            title: 'Days',
-            key: 'days',
-            render: (_, record) => {
-                const days = calculateDaysAdmitted(record.admissionDate);
-                return <span>{days} days</span>;
-            },
-            responsive: ['lg'],
         },
         {
             title: 'Status',
             key: 'status',
             render: (_, record) => {
                 const status = record.status || 'active';
-                return <Tag color={getStatusColor(status)}>{status.toUpperCase()}</Tag>;
+                return <Tag color={getStatusColor(status)} style={{ borderRadius: '4px' }}>{status.toUpperCase()}</Tag>;
             },
         },
         {
@@ -231,7 +180,7 @@ const IPDPatients = () => {
                     <AntdButton
                         type="text"
                         icon={<HiOutlineEye />}
-                        onClick={() => console.log('View:', record)}
+                        onClick={() => navigate(`/patients/${record.id}`, { state: { room: record, targetTab: 'clinical' } })}
                         title="View Details"
                     />
                     {record.status === 'active' && (
@@ -239,27 +188,18 @@ const IPDPatients = () => {
                             <AntdButton
                                 type="text"
                                 icon={<HiOutlineCurrencyDollar />}
-                                onClick={() => console.log('Manage Finances:', record)}
+                                onClick={() => navigate(`/patients/${record.id}`, { state: { room: record, targetTab: 'finance' } })}
                                 title="Manage Finances"
-                                style={{ color: theme.colors.success }}
+                                style={{ color: '#10B981' }}
                             />
                             <AntdButton
                                 type="text"
                                 icon={<HiOutlineLogout />}
                                 onClick={() => console.log('Discharge:', record)}
                                 title="Discharge Patient"
-                                style={{ color: theme.colors.primary }}
+                                style={{ color: '#4F46E5' }}
                             />
                         </>
-                    )}
-                    {record.status === 'discharged' && (
-                        <AntdButton
-                            type="text"
-                            icon={<HiOutlinePrinter />}
-                            onClick={() => window.print()}
-                            title="Print Invoice"
-                            style={{ color: theme.colors.primary }}
-                        />
                     )}
                 </Space>
             ),
@@ -269,99 +209,100 @@ const IPDPatients = () => {
     return (
         <StaffContainer>
             <StaffHeader>
-                <ActionBar>
-                    <Button
-                        type="primary"
-                        icon={<HiPlus />}
-                        onClick={() => setIsAdmitModalOpen(true)}
-                        size="large"
-                    >
-                        Admit New Patient
-                    </Button>
-                </ActionBar>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', width: '100%' }}>
+                    <div>
+                        <h1 style={{ fontSize: '24px', fontWeight: 700, margin: 0, fontFamily: "'Montserrat Alternates', sans-serif" }}>IPD Management</h1>
+                        <p style={{ color: '#6B7280', margin: 0 }}>In-patient monitoring and admission lifecycle</p>
+                    </div>
+                    <ActionBar>
+                        <Button
+                            type="primary"
+                            icon={<HiPlus />}
+                            onClick={() => setIsAdmitModalOpen(true)}
+                            size="large"
+                        >
+                            Admit New Patient
+                        </Button>
+                    </ActionBar>
+                </div>
             </StaffHeader>
 
-            {/* Statistics Cards */}
             <Container $marginTop={0} $marginBottom={16}>
                 <KPICardsGrid $columns={5}>
                     <AnalyticsCard
-                        title="Total Admissions"
+                        title="Total Admitted"
                         value={stats.total.toString()}
                         change={{
-                            value: '+12.5%',
+                            value: '12.5%',
                             isPositive: true,
                             text: 'vs last month',
                         }}
-                        icon="👥"
-                        chartData={stats.chartData}
+                        icon={<HiOutlineUsers />}
+                        iconBgColor="#EFF6FF"
+                        iconColor="#3B82F6"
                     />
                     <AnalyticsCard
-                        title="Active Patients"
+                        title="Active Now"
                         value={stats.active.toString()}
                         change={{
-                            value: '+8.3%',
+                            value: '8.3%',
                             isPositive: true,
-                            text: 'vs last month',
+                            text: 'stable'
                         }}
-                        icon="✅"
-                        chartData={stats.chartData}
-                    />
-                    <AnalyticsCard
-                        title="Discharged"
-                        value={stats.discharged.toString()}
-                        change={{
-                            value: '+5.2%',
-                            isPositive: true,
-                            text: 'vs last month',
-                        }}
-                        icon="📄"
-                        chartData={stats.chartData}
+                        icon={<HiOutlineCheckCircle />}
+                        iconBgColor="#ECFDF5"
+                        iconColor="#10B981"
                     />
                     <AnalyticsCard
                         title="Total Revenue"
                         value={`${(stats.totalRevenue / 1000).toFixed(0)}K`}
                         change={{
-                            value: '+15.1%',
+                            value: '15.1%',
                             isPositive: true,
-                            text: 'vs last month',
+                            text: 'target reached',
                         }}
-                        icon="💰"
-                        chartData={stats.chartData}
+                        icon={<HiOutlineTrendingUp />}
+                        iconBgColor="#F5F3FF"
+                        iconColor="#8B5CF6"
                     />
                     <AnalyticsCard
-                        title="Pending Payments"
+                        title="Dues Clearance"
                         value={`${(stats.pendingPayments / 1000).toFixed(0)}K`}
-                        change={{
-                            value: '+2.1%',
-                            isPositive: false,
-                            text: 'vs last month',
-                        }}
-                        icon="⚠️"
-                        chartData={stats.chartData}
+                        icon={<HiOutlineExclamationCircle />}
+                        iconBgColor="#FEF2F2"
+                        iconColor="#EF4444"
+                        statusLabel="Urgent"
+                        statusType="error"
+                    />
+                    <AnalyticsCard
+                        title="Discharges"
+                        value={stats.discharged.toString()}
+                        icon={<HiOutlineDocumentText />}
+                        iconBgColor="#FFFBEB"
+                        iconColor="#F59E0B"
                     />
                 </KPICardsGrid>
             </Container>
 
-            {/* Search and Filter */}
             <Container $marginTop={24} $marginBottom={16}>
-                <Container $display="flex" $gap={theme.spacing.md} $flexWrap="wrap">
-                    <Container $flex="1" $minWidth="200px">
+                <Container $display="flex" $gap="16px" $flexWrap="wrap">
+                    <Container $flex="1" $minWidth="300px">
                         <Input
                             size="large"
-                            placeholder="Search by admission number, patient name, or room..."
+                            placeholder="Search by ID, name, or room..."
                             value={searchTerm}
                             onChange={(e) => setSearchTerm(e.target.value)}
-                            prefix={<HiOutlineSearch style={{ fontSize: '18px', color: theme.colors.text.secondary, pointerEvents: 'none' }} />}
+                            prefix={<HiOutlineSearch style={{ fontSize: '18px', color: '#9CA3AF' }} />}
                         />
                     </Container>
-                    <Container $minWidth="150px">
+                    <Container $minWidth="200px">
                         <Select
                             size="large"
                             value={filterStatus}
                             onChange={setFilterStatus}
                             options={[
                                 { value: 'all', label: 'All Status' },
-                                { value: 'active', label: 'Active' },
+                                { value: 'active', label: 'Currently Active' },
                                 { value: 'discharged', label: 'Discharged' },
                                 { value: 'transferred', label: 'Transferred' },
                             ]}
@@ -370,10 +311,9 @@ const IPDPatients = () => {
                 </Container>
             </Container>
 
-            {/* Admissions Table */}
             <Container $marginTop={24}>
                 <TableContainer
-                    title="Admitted Patients"
+                    title="Clinical Admissions Registry"
                     showSearch={false}
                     dataSource={filteredAdmissions}
                     columns={columns}
@@ -386,7 +326,6 @@ const IPDPatients = () => {
                 />
             </Container>
 
-            {/* Admit Patient Modal */}
             <AdmitPatientModal
                 isOpen={isAdmitModalOpen}
                 onClose={() => setIsAdmitModalOpen(false)}
@@ -397,4 +336,3 @@ const IPDPatients = () => {
 };
 
 export default IPDPatients;
-

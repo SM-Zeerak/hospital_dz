@@ -2,8 +2,9 @@
 
 import { useState, useMemo } from 'react';
 import { useParams, useLocation, useNavigate } from 'react-router-dom';
-import { Descriptions, Button, Tag, Modal, Form, Input as AntdInput, Space, Divider } from 'antd';
-import { HiArrowLeft, HiPrinter, HiPlus } from 'react-icons/hi';
+import { Descriptions, Button, Tag, Modal, Form, Input as AntdInput, Space, Divider, Tabs, Timeline, Card, InputNumber, Dropdown, Menu } from 'antd';
+import { HiArrowLeft, HiPrinter, HiPlus, HiOutlineTrendingUp, HiOutlineDocumentText, HiOutlineCalendar, HiOutlineUser, HiOutlineCurrencyDollar, HiChevronDown, HiOutlineCollection } from 'react-icons/hi';
+import { MdOutlineMedicalServices } from 'react-icons/md';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { z } from 'zod';
 import dayjs from 'dayjs';
@@ -19,6 +20,9 @@ import TableContainer from '@components/ui/TableContainer';
 import { fetchDoctors } from '@services/doctors.service';
 import { getPatientById } from '@services/opdPatients.service';
 import { fetchAppointments } from '@services/appointments.service';
+import { getAdmissionById, recordVitals, addClinicalNote } from '@services/ipdPatients.service';
+import { useMessage } from '@context/MessageProvider';
+import { printThermalReceipt } from '@utils/printHelpers';
 
 const billingItemSchema = z.object({
     type: z.string().min(1, 'Type is required'),
@@ -53,11 +57,19 @@ const PatientDetail = () => {
     const [advanceForm] = Form.useForm();
     const [paymentForm] = Form.useForm();
     const [refundForm] = Form.useForm();
+    const [vitalForm] = Form.useForm();
+    const [noteForm] = Form.useForm();
+
     const [isBillingModalOpen, setIsBillingModalOpen] = useState(false);
     const [isAdvanceModalOpen, setIsAdvanceModalOpen] = useState(false);
     const [isPaymentModalOpen, setIsPaymentModalOpen] = useState(false);
     const [isRefundModalOpen, setIsRefundModalOpen] = useState(false);
     const [isDiscountModalOpen, setIsDiscountModalOpen] = useState(false);
+    const [isVitalModalOpen, setIsVitalModalOpen] = useState(false);
+    const [isNoteModalOpen, setIsNoteModalOpen] = useState(false);
+    const [activeTab, setActiveTab] = useState(location.state?.targetTab || 'clinical');
+
+    const { showMessage } = useMessage();
     const queryClient = useQueryClient();
 
     // Determine if this is an OPD patient or IPD patient (room)
@@ -70,8 +82,16 @@ const PatientDetail = () => {
         enabled: Boolean(isOPDPatient && !patientFromState && !!id),
     });
 
-    // Use patient from state, fetched patient, or null
-    const patient = patientFromState || opdPatient || null;
+    // Fetch fresh IPD admission data if it's an IPD patient
+    const { data: ipdAdmission, isLoading: isLoadingIPD } = useQuery({
+        queryKey: ['ipdAdmission', room?.id || id],
+        queryFn: () => getAdmissionById(room?.id || id),
+        enabled: Boolean(!isOPDPatient || (id && room)),
+    });
+
+    // Use latest data
+    const activeAdmission = ipdAdmission || room;
+    const patientData = patientFromState || opdPatient || activeAdmission?.patient || null;
 
     const { data: doctorsData = [] } = useQuery({
         queryKey: ['doctors'],
@@ -87,15 +107,15 @@ const PatientDetail = () => {
 
     // Filter appointments for this patient
     const patientAppointments = useMemo(() => {
-        if (!isOPDPatient || !patient) return [];
-        const patientName = `${patient.firstName} ${patient.lastName}`;
+        if (!isOPDPatient || !patientData) return [];
+        const patientName = `${patientData.firstName} ${patientData.lastName}`;
         return appointmentsData.filter((apt) => {
-            return apt.patientName === patientName || 
-                   (apt.patient && apt.patient.firstName === patient.firstName && apt.patient.lastName === patient.lastName) ||
-                   apt.patientId === patient.id ||
-                   apt.patient?.id === patient.id;
+            return apt.patientName === patientName ||
+                (apt.patient && apt.patient.firstName === patientData.firstName && apt.patient.lastName === patientData.lastName) ||
+                apt.patientId === patientData.id ||
+                apt.patient?.id === patientData.id;
         });
-    }, [appointmentsData, patient, isOPDPatient]);
+    }, [appointmentsData, patientData, isOPDPatient]);
 
     // Mock billing items - Replace with actual API call
     const [billingItems, setBillingItems] = useState([
@@ -220,6 +240,26 @@ const PatientDetail = () => {
         setIsDiscountModalOpen(false);
     };
 
+    const recordVitalsMutation = useMutation({
+        mutationFn: (data) => recordVitals(activeAdmission.id, data),
+        onSuccess: () => {
+            queryClient.invalidateQueries({ queryKey: ['ipdAdmission', activeAdmission.id] });
+            setIsVitalModalOpen(false);
+            vitalForm.resetFields();
+            showMessage('success', 'Vitals recorded successfully.');
+        }
+    });
+
+    const addNoteMutation = useMutation({
+        mutationFn: (data) => addClinicalNote(activeAdmission.id, data),
+        onSuccess: () => {
+            queryClient.invalidateQueries({ queryKey: ['ipdAdmission', activeAdmission.id] });
+            setIsNoteModalOpen(false);
+            noteForm.resetFields();
+            showMessage('success', 'Clinical note added successfully.');
+        }
+    });
+
     const handleDischarge = () => {
         Modal.confirm({
             title: 'Discharge Patient',
@@ -227,87 +267,24 @@ const PatientDetail = () => {
             onOk: () => {
                 // Handle discharge logic
                 console.log('Discharging patient...');
+                showMessage('success', 'Patient discharge initiated.');
             },
         });
     };
 
     const handlePrint = (type) => {
-        const printWindow = window.open('', '_blank');
-        const printContent = generatePrintContent(type);
-        printWindow.document.write(printContent);
-        printWindow.document.close();
-        printWindow.print();
-    };
+        const title = type === 'advance' ? 'Advance Receipt' : type === 'bill' ? 'IPD Bill' : 'Payment Receipt';
 
-    const generatePrintContent = (type) => {
-        const hospitalName = 'Hospital DZ';
-        const patientInfo = room?.patientName ? `
-            <h3>Patient Information</h3>
-            <p><strong>Name:</strong> ${room.patientName}</p>
-            <p><strong>Patient ID:</strong> ${room.patientId || 'N/A'}</p>
-            <p><strong>Room:</strong> ${room.roomNumber} - ${ROOM_TYPES.find((r) => r.value === room.roomType)?.label || room.roomType}</p>
-            <p><strong>Admission Date:</strong> ${room.admissionDate || 'N/A'}</p>
-        ` : '';
-
-        const billingTable = billingItems.length > 0 ? `
-            <table border="1" cellpadding="5" cellspacing="0" style="width: 100%; border-collapse: collapse; margin: 20px 0;">
-                <thead>
-                    <tr>
-                        <th>Type</th>
-                        <th>Name</th>
-                        <th>Unit Price</th>
-                        <th>Qty</th>
-                        <th>Tax %</th>
-                        <th>Discount</th>
-                        <th>Amount</th>
-                    </tr>
-                </thead>
-                <tbody>
-                    ${billingItems.map((item) => `
-                        <tr>
-                            <td>${BILLING_ITEM_TYPES.find((t) => t.value === item.type)?.label || item.type}</td>
-                            <td>${item.name}</td>
-                            <td>Rs. ${item.unitPrice}</td>
-                            <td>${item.quantity}</td>
-                            <td>${item.tax}%</td>
-                            <td>Rs. ${item.discount}</td>
-                            <td>Rs. ${item.total}</td>
-                        </tr>
-                    `).join('')}
-                </tbody>
-            </table>
-            <div style="margin-top: 20px;">
-                <p><strong>Total Billed:</strong> Rs. ${billSummary.billed}</p>
-                <p><strong>Discount:</strong> Rs. ${billSummary.discount}</p>
-                <p><strong>Advance:</strong> Rs. ${billSummary.advance}</p>
-                <p><strong>Paid:</strong> Rs. ${billSummary.paid}</p>
-                <p><strong>Refunds:</strong> Rs. ${billSummary.refunds}</p>
-                <p><strong>Net Payable:</strong> Rs. ${billSummary.net}</p>
-            </div>
-        ` : '';
-
-        return `
-            <!DOCTYPE html>
-            <html>
-            <head>
-                <title>${type === 'advance' ? 'Advance Receipt' : type === 'bill' ? 'Bill' : 'Final Receipt'}</title>
-                <style>
-                    body { font-family: Arial, sans-serif; padding: 20px; }
-                    h1, h2, h3 { margin: 10px 0; }
-                    table { width: 100%; border-collapse: collapse; }
-                    th, td { border: 1px solid #ddd; padding: 8px; text-align: left; }
-                    th { background-color: #f2f2f2; }
-                </style>
-            </head>
-            <body>
-                <h1>${hospitalName}</h1>
-                <h2>${type === 'advance' ? 'Advance Receipt' : type === 'bill' ? 'Professional Bill' : 'Final Receipt'}</h2>
-                ${patientInfo}
-                ${billingTable}
-                <p style="margin-top: 30px;"><small>Generated on: ${dayjs().format('DD/MM/YYYY HH:mm')}</small></p>
-            </body>
-            </html>
-        `;
+        printThermalReceipt({
+            title,
+            patientName: activeAdmission.patientName || `${activeAdmission.patient?.firstName} ${activeAdmission.patient?.lastName}`,
+            patientId: activeAdmission.patientId || activeAdmission.patient?.patientId,
+            roomNumber: `${activeAdmission.roomNumber} (${activeAdmission.roomType || activeAdmission.room?.type})`,
+            doctorName: activeAdmission.doctorName || getDoctorName(activeAdmission.doctorId),
+            items: type === 'bill' ? billingItems : [],
+            summary: billSummary,
+            type
+        });
     };
 
     const billingColumns = [
@@ -386,7 +363,7 @@ const PatientDetail = () => {
     }
 
     // No patient or room found
-    if (!room && !patient) {
+    if (!activeAdmission && !patientData) {
         return (
             <StaffContainer>
                 <ErrorMessage>Patient not found</ErrorMessage>
@@ -396,7 +373,7 @@ const PatientDetail = () => {
     }
 
     // OPD Patient View
-    if (isOPDPatient && patient) {
+    if (isOPDPatient && patientData) {
         const appointmentColumns = [
             {
                 title: 'Appointment ID',
@@ -481,7 +458,7 @@ const PatientDetail = () => {
                 <Container $marginTop={24}>
                     <DetailContainer>
                         <Descriptions
-                            title={`${patient.firstName} ${patient.lastName} / ${patient.patientId || 'N/A'}`}
+                            title={`${patientData.firstName} ${patientData.lastName} / ${patientData.patientId || 'N/A'}`}
                             column={2}
                             bordered
                             style={{
@@ -493,28 +470,28 @@ const PatientDetail = () => {
                             }}
                         >
                             <Descriptions.Item label="Patient ID">
-                                {patient.patientId || 'N/A'}
+                                {patientData.patientId || 'N/A'}
                             </Descriptions.Item>
                             <Descriptions.Item label="Phone">
-                                {patient.phone || 'N/A'}
+                                {patientData.phone || 'N/A'}
                             </Descriptions.Item>
                             <Descriptions.Item label="Gender">
-                                {patient.gender ? patient.gender.charAt(0).toUpperCase() + patient.gender.slice(1) : 'N/A'}
+                                {patientData.gender ? patientData.gender.charAt(0).toUpperCase() + patientData.gender.slice(1) : 'N/A'}
                             </Descriptions.Item>
                             <Descriptions.Item label="Date of Birth">
-                                {patient.dateOfBirth ? dayjs(patient.dateOfBirth).format('MMM DD, YYYY') : 'N/A'}
+                                {patientData.dateOfBirth ? dayjs(patientData.dateOfBirth).format('MMM DD, YYYY') : 'N/A'}
                             </Descriptions.Item>
                             <Descriptions.Item label="Age">
-                                {patient.dateOfBirth ? `${dayjs().diff(dayjs(patient.dateOfBirth), 'year')} years` : 'N/A'}
+                                {patientData.dateOfBirth ? `${dayjs().diff(dayjs(patientData.dateOfBirth), 'year')} years` : 'N/A'}
                             </Descriptions.Item>
                             <Descriptions.Item label="Email">
-                                {patient.email || 'N/A'}
+                                {patientData.email || 'N/A'}
                             </Descriptions.Item>
                             <Descriptions.Item label="CNIC">
-                                {patient.cnic || 'N/A'}
+                                {patientData.cnic || 'N/A'}
                             </Descriptions.Item>
                             <Descriptions.Item label="Address" span={2}>
-                                {patient.address || 'N/A'}
+                                {patientData.address || 'N/A'}
                             </Descriptions.Item>
                         </Descriptions>
                     </DetailContainer>
@@ -547,43 +524,32 @@ const PatientDetail = () => {
                             onClick={() => navigate('/patients')}
                             size="large"
                         >
-                            Back to List
+                            Back to Registry
                         </Button>
-                        {room.status === 'occupied' && (
-                            <>
-                                <Button
-                                    type="primary"
-                                    icon={<HiPrinter />}
-                                    onClick={() => handlePrint('bill')}
-                                    size="large"
+                        {(activeAdmission.status === 'occupied' || activeAdmission.status === 'active') && (
+                            <Space>
+                                <Dropdown
+                                    overlay={
+                                        <Menu items={[
+                                            { key: 'bill', label: 'Print Bill', icon: <HiPrinter />, onClick: () => handlePrint('bill') },
+                                            { key: 'advance', label: 'Print Advance Receipt', icon: <HiPrinter />, onClick: () => handlePrint('advance') },
+                                            { key: 'receipt', label: 'Print Payment Receipt', icon: <HiPrinter />, onClick: () => handlePrint('receipt') },
+                                        ]} />
+                                    }
                                 >
-                                    Print Bill
-                                </Button>
-                                <Button
-                                    type="primary"
-                                    icon={<HiPrinter />}
-                                    onClick={() => handlePrint('advance')}
-                                    size="large"
-                                >
-                                    Print Adv Receipt
-                                </Button>
-                                <Button
-                                    type="primary"
-                                    icon={<HiPrinter />}
-                                    onClick={() => handlePrint('receipt')}
-                                    size="large"
-                                >
-                                    Print Receipt
-                                </Button>
+                                    <Button size="large" icon={<HiPrinter />}>
+                                        Print Documents <HiChevronDown />
+                                    </Button>
+                                </Dropdown>
                                 <Button
                                     type="primary"
                                     danger
                                     onClick={handleDischarge}
                                     size="large"
                                 >
-                                    Save/Discharge
+                                    Discharge Patient
                                 </Button>
-                            </>
+                            </Space>
                         )}
                     </Space>
                 </ActionBar>
@@ -592,7 +558,7 @@ const PatientDetail = () => {
             <Container $marginTop={24}>
                 <DetailContainer>
                     <Descriptions
-                        title={room.patientName ? `${room.patientName} / ${room.patientId || 'N/A'} / ${room.patientAge || 'N/A'} YRS` : 'Room Information'}
+                        title={activeAdmission.patientName || activeAdmission.patient?.firstName ? `${activeAdmission.patientName || `${activeAdmission.patient?.firstName} ${activeAdmission.patient?.lastName}`} / ${activeAdmission.patientId || activeAdmission.patient?.patientId || 'N/A'}` : 'Admission Information'}
                         column={2}
                         bordered
                         style={{
@@ -604,95 +570,182 @@ const PatientDetail = () => {
                         }}
                     >
                         <Descriptions.Item label="Seen/Referred By">
-                            {room.referredBy ? getDoctorName(room.referredBy) : 'N/A'}
+                            {activeAdmission.doctorName || getDoctorName(activeAdmission.doctorId || activeAdmission.referredBy)}
                         </Descriptions.Item>
-                        <Descriptions.Item label="Room Type">
-                            {ROOM_TYPES.find((r) => r.value === room.roomType)?.label || room.roomType || 'N/A'}
-                        </Descriptions.Item>
-                        <Descriptions.Item label="Room Number">
-                            {room.roomNumber || 'N/A'}
-                        </Descriptions.Item>
-                        <Descriptions.Item label="Invoice ID">
-                            {room.invoiceId || `INV-${room.id}`}
+                        <Descriptions.Item label="Room">
+                            {activeAdmission.roomNumber} ({ROOM_TYPES.find((r) => r.value === (activeAdmission.roomType || activeAdmission.room?.type))?.label || activeAdmission.roomType})
                         </Descriptions.Item>
                         <Descriptions.Item label="Admission Date">
-                            {room.admissionDate ? `${room.admissionDate} ${room.admissionTime || ''}` : 'N/A'}
+                            {activeAdmission.admissionDate ? dayjs(activeAdmission.admissionDate).format('MMM DD, YYYY') : 'N/A'} {activeAdmission.admissionTime || ''}
+                        </Descriptions.Item>
+                        <Descriptions.Item label="Admission No.">
+                            {activeAdmission.admissionNumber || `ADM-${activeAdmission.id}`}
                         </Descriptions.Item>
                         <Descriptions.Item label="Status">
-                            {room.status ? (
-                                <Tag color={room.status === 'occupied' ? 'red' : 'green'}>
-                                    {room.status === 'occupied' ? 'Admitted' : 'Available'}
-                                </Tag>
-                            ) : 'N/A'}
+                            <Tag color={activeAdmission.status === 'active' || activeAdmission.status === 'occupied' ? 'green' : 'blue'}>
+                                {activeAdmission.status?.toUpperCase()}
+                            </Tag>
                         </Descriptions.Item>
-                        {room.dischargeDate && (
-                            <Descriptions.Item label="Discharged Date/Time">
-                                {room.dischargeDate}
-                            </Descriptions.Item>
-                        )}
-                        {room.admissionReason && (
-                            <Descriptions.Item label="Admission Reason">
-                                {room.admissionReason}
-                            </Descriptions.Item>
-                        )}
+                        <Descriptions.Item label="Diagnosis">
+                            {activeAdmission.diagnosis || activeAdmission.admissionReason || 'N/A'}
+                        </Descriptions.Item>
                     </Descriptions>
                 </DetailContainer>
             </Container>
 
-            {room.status === 'occupied' && (
-                <>
-                    <Container $marginTop={24}>
-                        <DetailContainer>
-                            <BillingActionsContainer>
+            <Container $marginTop={24}>
+                <Tabs
+                    activeKey={activeTab}
+                    onChange={setActiveTab}
+                    type="card"
+                    items={[
+                        {
+                            key: 'clinical',
+                            label: (
                                 <Space>
-                                    <Button
-                                        type="primary"
-                                        icon={<HiPlus />}
-                                        onClick={() => setIsBillingModalOpen(true)}
-                                    >
-                                        Add Billing Item
-                                    </Button>
-                                    <Button onClick={() => setIsAdvanceModalOpen(true)}>Add Advance</Button>
-                                    <Button onClick={() => setIsPaymentModalOpen(true)}>Add Payment</Button>
-                                    <Button onClick={() => setIsRefundModalOpen(true)}>Add Refund</Button>
-                                    <Button onClick={() => setIsDiscountModalOpen(true)}>Add Discount</Button>
-                                    <Button onClick={() => setDiscount(0)}>Clear Discount</Button>
-                                    <Button danger onClick={() => {
-                                        setBillingItems([]);
-                                        setDiscount(0);
-                                    }}>Clear All</Button>
+                                    <MdOutlineMedicalServices />
+                                    Clinical Monitor
                                 </Space>
-                            </BillingActionsContainer>
+                            ),
+                            children: (
+                                <DetailContainer>
+                                    <ActionBar style={{ marginBottom: 20 }}>
+                                        <Space>
+                                            <Button type="primary" icon={<HiOutlineTrendingUp />} onClick={() => setIsVitalModalOpen(true)}>Record Vitals</Button>
+                                            <Button icon={<HiOutlineDocumentText />} onClick={() => setIsNoteModalOpen(true)}>Add Clinical Note</Button>
+                                        </Space>
+                                    </ActionBar>
 
-                            <Table
-                                dataSource={billingItems}
-                                columns={billingColumns}
-                                rowKey="id"
-                                pagination={false}
-                                size="small"
-                                scrollable={true}
-                            />
+                                    <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '24px' }}>
+                                        <Card title="Latest Vitals" size="small" extra={<HiOutlineTrendingUp style={{ color: theme.colors.primary }} />}>
+                                            <Timeline
+                                                items={(activeAdmission.vitals || []).map(v => ({
+                                                    color: 'blue',
+                                                    children: (
+                                                        <div>
+                                                            <div style={{ fontWeight: 600 }}>{dayjs(v.date).format('MMM DD, HH:mm')}</div>
+                                                            <div style={{ fontSize: '0.9em', color: theme.colors.text.secondary }}>
+                                                                BP: {v.bp} mmHg | HR: {v.pulse} bpm | Temp: {v.temp}°F | SpO2: {v.spo2}%
+                                                            </div>
+                                                            {v.notes && <div style={{ fontStyle: 'italic', marginTop: 4 }}>"{v.notes}"</div>}
+                                                        </div>
+                                                    )
+                                                }))}
+                                            />
+                                            {(!activeAdmission.vitals || activeAdmission.vitals.length === 0) && <div style={{ textAlign: 'center', padding: 20, color: '#999' }}>No vitals recorded yet.</div>}
+                                        </Card>
 
-                            <Divider />
+                                        <Card title="Clinical Notes & Observations" size="small" extra={<HiOutlineDocumentText style={{ color: theme.colors.primary }} />}>
+                                            <Timeline
+                                                items={(activeAdmission.clinicalNotes || []).map(n => ({
+                                                    color: 'green',
+                                                    children: (
+                                                        <div>
+                                                            <div style={{ fontWeight: 600 }}>{dayjs(n.date).format('MMM DD, HH:mm')} - {n.author}</div>
+                                                            <div style={{ marginTop: 4 }}>{n.note}</div>
+                                                        </div>
+                                                    )
+                                                }))}
+                                            />
+                                            {(!activeAdmission.clinicalNotes || activeAdmission.clinicalNotes.length === 0) && <div style={{ textAlign: 'center', padding: 20, color: '#999' }}>No clinical notes added yet.</div>}
+                                        </Card>
+                                    </div>
+                                </DetailContainer>
+                            )
+                        },
+                        {
+                            key: 'finance',
+                            label: (
+                                <Space>
+                                    <HiOutlineCurrencyDollar />
+                                    Billing & Finance
+                                </Space>
+                            ),
+                            children: (
+                                <DetailContainer>
+                                    <BillingActionsContainer style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                                        <Button
+                                            type="primary"
+                                            icon={<HiPlus />}
+                                            onClick={() => setIsBillingModalOpen(true)}
+                                            size="large"
+                                        >
+                                            Add Billing Item
+                                        </Button>
+                                        <Space>
+                                            <Dropdown
+                                                overlay={
+                                                    <Menu items={[
+                                                        { key: 'payment', label: 'Add Payment', icon: <HiOutlineCurrencyDollar />, onClick: () => setIsPaymentModalOpen(true) },
+                                                        { key: 'advance', label: 'Add Advance', icon: <HiPlus />, onClick: () => setIsAdvanceModalOpen(true) },
+                                                        { key: 'refund', label: 'Add Refund', icon: <HiArrowLeft />, onClick: () => setIsRefundModalOpen(true) },
+                                                        { key: 'discount', label: 'Add Discount', icon: <HiPlus />, onClick: () => setIsDiscountModalOpen(true) },
+                                                    ]} />
+                                                }
+                                            >
+                                                <Button size="large">
+                                                    Financial Transactions <HiChevronDown />
+                                                </Button>
+                                            </Dropdown>
+                                            <Dropdown
+                                                overlay={
+                                                    <Menu items={[
+                                                        { key: 'clear_discount', label: 'Clear Discount', danger: true, onClick: () => setDiscount(0) },
+                                                        {
+                                                            key: 'clear_all', label: 'Empty Bill (Reset)', danger: true, onClick: () => {
+                                                                setBillingItems([]);
+                                                                setDiscount(0);
+                                                            }
+                                                        },
+                                                    ]} />
+                                                }
+                                            >
+                                                <Button size="large" icon={<HiOutlineCollection />}>Actions <HiChevronDown /></Button>
+                                            </Dropdown>
+                                        </Space>
+                                    </BillingActionsContainer>
 
-                            <BillSummaryContainer>
-                                <BillSummaryLeft>
-                                    <BillSummaryText><strong>Billed:</strong> Rs. {billSummary.billed}</BillSummaryText>
-                                    <BillSummaryText><strong>Discount:</strong> Rs. {billSummary.discount}</BillSummaryText>
-                                    <BillSummaryText><strong>Advance:</strong> Rs. {billSummary.advance}</BillSummaryText>
-                                    <BillSummaryText><strong>Paid:</strong> Rs. {billSummary.paid}</BillSummaryText>
-                                    <BillSummaryText><strong>Refunds:</strong> Rs. {billSummary.refunds}</BillSummaryText>
-                                </BillSummaryLeft>
-                                <BillSummaryRight>
-                                    <BillSummaryNet>
-                                        <strong>Net:</strong> Rs. {billSummary.net}
-                                    </BillSummaryNet>
-                                </BillSummaryRight>
-                            </BillSummaryContainer>
-                        </DetailContainer>
-                    </Container>
-                </>
-            )}
+                                    <Table
+                                        dataSource={billingItems}
+                                        columns={billingColumns}
+                                        rowKey="id"
+                                        pagination={false}
+                                        size="small"
+                                        scrollable={true}
+                                    />
+
+                                    <Divider />
+
+                                    <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr) 1.5fr', gap: '16px', marginTop: '20px' }}>
+                                        <Card size="small" title="Total Billed" headStyle={{ background: '#f8fafc' }}>
+                                            <div style={{ fontSize: '1.2em', fontWeight: 700 }}>Rs. {billSummary.billed}</div>
+                                        </Card>
+                                        <Card size="small" title="Discount" headStyle={{ background: '#f8fafc' }}>
+                                            <div style={{ fontSize: '1.2em', fontWeight: 700, color: '#ef4444' }}>- Rs. {billSummary.discount}</div>
+                                        </Card>
+                                        <Card size="small" title="Advance" headStyle={{ background: '#f8fafc' }}>
+                                            <div style={{ fontSize: '1.2em', fontWeight: 700, color: '#10b981' }}>Rs. {billSummary.advance}</div>
+                                        </Card>
+                                        <Card size="small" title="Total Paid" headStyle={{ background: '#f8fafc' }}>
+                                            <div style={{ fontSize: '1.2em', fontWeight: 700, color: '#10b981' }}>Rs. {billSummary.paid}</div>
+                                        </Card>
+                                        <Card
+                                            size="small"
+                                            title="Net Balance Due"
+                                            headStyle={{ background: theme.colors.primary, color: 'white' }}
+                                            bodyStyle={{ background: theme.colors.primary + '05' }}
+                                        >
+                                            <div style={{ fontSize: '1.5em', fontWeight: 800, color: theme.colors.primary }}>
+                                                Rs. {billSummary.net}
+                                            </div>
+                                        </Card>
+                                    </div>
+                                </DetailContainer>
+                            )
+                        }
+                    ]}
+                />
+            </Container>
 
             {/* Add Billing Item Modal */}
             <Modal
@@ -994,6 +1047,74 @@ const PatientDetail = () => {
                                 <Button type="primary" htmlType="submit" size="large">
                                     Apply Discount
                                 </Button>
+                            </FormActionsSpace>
+                        </FormActionsContainer>
+                    </Form>
+                </FormWrapper>
+            </Modal>
+
+            {/* Record Vitals Modal */}
+            <Modal
+                title="Record Vitals"
+                open={isVitalModalOpen}
+                onCancel={() => {
+                    setIsVitalModalOpen(false);
+                    vitalForm.resetFields();
+                }}
+                footer={null}
+                width={500}
+            >
+                <FormWrapper>
+                    <Form form={vitalForm} layout="vertical" onFinish={recordVitalsMutation.mutate}>
+                        <FormFieldsGrid>
+                            <Form.Item name="bp" label="Blood Pressure (mmHg)" rules={[{ required: true }]}>
+                                <Input placeholder="e.g. 120/80" />
+                            </Form.Item>
+                            <Form.Item name="pulse" label="Heart Rate (bpm)" rules={[{ required: true }]}>
+                                <Input type="number" placeholder="72" />
+                            </Form.Item>
+                            <Form.Item name="temp" label="Temperature (°F)" rules={[{ required: true }]}>
+                                <Input type="number" step="0.1" placeholder="98.6" />
+                            </Form.Item>
+                            <Form.Item name="spo2" label="SpO2 (%)" rules={[{ required: true }]}>
+                                <Input type="number" placeholder="98" />
+                            </Form.Item>
+                        </FormFieldsGrid>
+                        <Form.Item name="notes" label="Notes">
+                            <AntdInput.TextArea rows={2} placeholder="Any observations..." />
+                        </Form.Item>
+                        <FormActionsContainer>
+                            <FormActionsSpace>
+                                <Button onClick={() => setIsVitalModalOpen(false)}>Cancel</Button>
+                                <Button type="primary" htmlType="submit" loading={recordVitalsMutation.isPending}>Save Vitals</Button>
+                            </FormActionsSpace>
+                        </FormActionsContainer>
+                    </Form>
+                </FormWrapper>
+            </Modal>
+
+            {/* Add Clinical Note Modal */}
+            <Modal
+                title="Add Clinical Note"
+                open={isNoteModalOpen}
+                onCancel={() => {
+                    setIsNoteModalOpen(false);
+                    noteForm.resetFields();
+                }}
+                footer={null}
+            >
+                <FormWrapper>
+                    <Form form={noteForm} layout="vertical" onFinish={addNoteMutation.mutate}>
+                        <Form.Item name="author" label="Author / Professional" rules={[{ required: true }]}>
+                            <Input placeholder="Dr. XYZ / Nurse ABC" />
+                        </Form.Item>
+                        <Form.Item name="note" label="Note / Observation" rules={[{ required: true }]}>
+                            <AntdInput.TextArea rows={4} placeholder="Enter clinical notes..." />
+                        </Form.Item>
+                        <FormActionsContainer>
+                            <FormActionsSpace>
+                                <Button onClick={() => setIsNoteModalOpen(false)}>Cancel</Button>
+                                <Button type="primary" htmlType="submit" loading={addNoteMutation.isPending}>Add Note</Button>
                             </FormActionsSpace>
                         </FormActionsContainer>
                     </Form>

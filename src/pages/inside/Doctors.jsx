@@ -1,8 +1,7 @@
 // Doctors management page with table and create modal
-
 import { useState, useMemo } from 'react';
 import { Form, Modal, Input as AntdInput } from 'antd';
-import { HiPlus } from 'react-icons/hi';
+import { HiPlus, HiOutlineUserGroup, HiOutlineShieldCheck, HiOutlineSupport, HiOutlineHeart } from 'react-icons/hi';
 import { useNavigate } from 'react-router-dom';
 import { z } from 'zod';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
@@ -60,8 +59,6 @@ export const DOCTOR_DEGREES = [
     { value: 'phd', label: 'PhD' },
 ];
 
-
-// Mock create - Replace with actual API call
 const createDoctor = async (data) => {
     return new Promise((resolve) => {
         setTimeout(() => {
@@ -81,28 +78,16 @@ const Doctors = () => {
         queryFn: fetchDoctors,
     });
 
-    // Calculate statistics for analytics cards
     const doctorsStats = useMemo(() => {
         const total = doctorsData.length;
         const byDepartment = doctorsData.reduce((acc, doctor) => {
             acc[doctor.department] = (acc[doctor.department] || 0) + 1;
             return acc;
         }, {});
-        
-        // Sample chart data for analytics cards
-        const sampleChartData = [
-            { grey: 60, red: 40 },
-            { grey: 70, red: 30 },
-            { grey: 50, red: 50 },
-            { grey: 80, red: 20 },
-            { grey: 65, red: 35 },
-            { grey: 75, red: 25 },
-        ];
 
         return {
             total,
             byDepartment,
-            chartData: sampleChartData,
         };
     }, [doctorsData]);
 
@@ -117,7 +102,6 @@ const Doctors = () => {
 
     const handleSubmit = async (values) => {
         try {
-            // Format date if it's a dayjs object
             const formattedValues = {
                 ...values,
                 dateOfBirth: values.dateOfBirth?.format ? values.dateOfBirth.format('YYYY-MM-DD') : values.dateOfBirth,
@@ -177,71 +161,74 @@ const Doctors = () => {
     return (
         <StaffContainer>
             <StaffHeader>
-                <ActionBar>
-                    <Button
-                        type="primary"
-                        icon={<HiPlus />}
-                        onClick={() => setIsModalOpen(true)}
-                        size="large"
-                    >
-                        Create Doctor
-                    </Button>
-                </ActionBar>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', width: '100%' }}>
+                    <div>
+                        <h1 style={{ fontSize: '24px', fontWeight: 700, margin: 0, fontFamily: "'Montserrat Alternates', sans-serif" }}>Doctors Fleet</h1>
+                        <p style={{ color: '#6B7280', margin: 0 }}>Manage medical professionals across departments</p>
+                    </div>
+                    <ActionBar>
+                        <Button
+                            type="primary"
+                            icon={<HiPlus />}
+                            onClick={() => setIsModalOpen(true)}
+                            size="large"
+                        >
+                            Create Doctor
+                        </Button>
+                    </ActionBar>
+                </div>
             </StaffHeader>
 
-            {/* Analytics Cards */}
             <Container $marginTop={0} $marginBottom={16}>
                 <KPICardsGrid $columns={4}>
                     <AnalyticsCard
-                        title="Total Doctors"
+                        title="Total Active"
                         value={doctorsStats.total.toString()}
                         change={{
-                            value: '+8.3%',
+                            value: '2.5%',
                             isPositive: true,
-                            text: 'vs last month'
+                            text: 'growth this month'
                         }}
-                        icon="👨‍⚕️"
-                        chartData={doctorsStats.chartData}
+                        icon={<HiOutlineUserGroup />}
+                        iconBgColor="#EFF6FF"
+                        iconColor="#3B82F6"
+                    />
+                    <AnalyticsCard
+                        title="Surgery Team"
+                        value={(doctorsStats.byDepartment.surgery || 0).toString()}
+                        change={{
+                            value: '1.2%',
+                            isPositive: true,
+                            text: 'high performance'
+                        }}
+                        icon={<HiOutlineShieldCheck />}
+                        iconBgColor="#ECFDF5"
+                        iconColor="#10B981"
+                        statusLabel="Critical"
+                        statusType="info"
                     />
                     <AnalyticsCard
                         title="Cardiology"
                         value={(doctorsStats.byDepartment.cardiology || 0).toString()}
-                        change={{
-                            value: '+4.2%',
-                            isPositive: true,
-                            text: 'vs last month'
-                        }}
-                        icon="❤️"
-                        chartData={doctorsStats.chartData}
+                        icon={<HiOutlineHeart />}
+                        iconBgColor="#FEF2F2"
+                        iconColor="#EF4444"
                     />
                     <AnalyticsCard
-                        title="Surgery"
-                        value={(doctorsStats.byDepartment.surgery || 0).toString()}
-                        change={{
-                            value: '+6.1%',
-                            isPositive: true,
-                            text: 'vs last month'
-                        }}
-                        icon="⚕️"
-                        chartData={doctorsStats.chartData}
-                    />
-                    <AnalyticsCard
-                        title="Pediatrics"
-                        value={(doctorsStats.byDepartment.pediatrics || 0).toString()}
-                        change={{
-                            value: '+3.5%',
-                            isPositive: true,
-                            text: 'vs last month'
-                        }}
-                        icon="👶"
-                        chartData={doctorsStats.chartData}
+                        title="On Call"
+                        value="12"
+                        icon={<HiOutlineSupport />}
+                        iconBgColor="#FFFBEB"
+                        iconColor="#F59E0B"
+                        statusLabel="Emergency"
+                        statusType="error"
                     />
                 </KPICardsGrid>
             </Container>
 
             <Container $marginTop={24}>
                 <TableContainer
-                    title="Doctors List"
+                    title="Doctors Registry"
                     showSearch={true}
                     searchPlaceholder="Search doctors by name, email, department..."
                     dataSource={doctorsData}
@@ -262,7 +249,7 @@ const Doctors = () => {
             </Container>
 
             <Modal
-                title="Create Doctor"
+                title="Create Doctor Account"
                 open={isModalOpen}
                 onCancel={handleCancel}
                 footer={null}
@@ -449,27 +436,6 @@ const Doctors = () => {
                                 tooltip="Number of days the doctor will work in a month"
                             >
                                 <Input type="number" size="large" placeholder="e.g., 20, 25, 30" min={1} max={31} />
-                            </Form.Item>
-                            <Form.Item
-                                label="Per Day Salary (Calculated)"
-                                shouldUpdate={(prevValues, currentValues) => 
-                                    prevValues.monthlySalary !== currentValues.monthlySalary || 
-                                    prevValues.workingDaysPerMonth !== currentValues.workingDaysPerMonth
-                                }
-                            >
-                                {({ getFieldValue }) => {
-                                    const monthlySalary = parseFloat(getFieldValue('monthlySalary')) || 0;
-                                    const workingDays = parseFloat(getFieldValue('workingDaysPerMonth')) || 0;
-                                    const perDaySalary = workingDays > 0 ? (monthlySalary / workingDays).toFixed(2) : 0;
-                                    return (
-                                        <Input 
-                                            value={`Rs. ${new Intl.NumberFormat('en-PK').format(perDaySalary)}`} 
-                                            disabled 
-                                            size="large"
-                                            style={{ color: theme.colors.primary, fontWeight: 600 }}
-                                        />
-                                    );
-                                }}
                             </Form.Item>
                         </FormFieldsGrid>
 

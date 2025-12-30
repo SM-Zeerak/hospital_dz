@@ -171,6 +171,77 @@ export const fetchAllPaymentHistory = async (year, month) => {
 };
 
 /**
+ * Fetch patient billing payments (revenue)
+ * @param {number} year - Year
+ * @param {number} month - Month (1-12)
+ * @returns {Promise<Array>} Payment records
+ */
+export const fetchPatientPayments = async (year, month) => {
+    return new Promise((resolve) => {
+        setTimeout(() => {
+            // Mock patient payments data
+            const payments = [
+                {
+                    id: 'rev-1',
+                    date: `${year}-${String(month).padStart(2, '0')}-02`,
+                    category: 'OPD Collection',
+                    method: 'Cash',
+                    amount: 1500,
+                    description: 'OPD Consultation - John Doe',
+                    status: 'completed',
+                    patientName: 'John Doe',
+                    billId: 'BILL-101'
+                },
+                {
+                    id: 'rev-2',
+                    date: `${year}-${String(month).padStart(2, '0')}-02`,
+                    category: 'Laboratory',
+                    method: 'Card',
+                    amount: 5000,
+                    description: 'Blood Tests - Jane Smith',
+                    status: 'completed',
+                    patientName: 'Jane Smith',
+                    billId: 'BILL-102'
+                },
+                {
+                    id: 'rev-3',
+                    date: `${year}-${String(month).padStart(2, '0')}-04`,
+                    category: 'IPD Collection',
+                    method: 'Bank Transfer',
+                    amount: 125000,
+                    description: 'Surgery Clearance - Alice Brown',
+                    status: 'completed',
+                    patientName: 'Alice Brown',
+                    billId: 'BILL-103'
+                }
+            ];
+            resolve(payments);
+        }, 300);
+    });
+};
+
+/**
+ * Record a new patient payment
+ * @param {Object} paymentData - Payment data
+ * @returns {Promise<Object>} Created payment
+ */
+export const createPatientPayment = async (paymentData) => {
+    return new Promise((resolve) => {
+        setTimeout(() => {
+            resolve({
+                success: true,
+                payment: {
+                    id: `rev-${Date.now()}`,
+                    ...paymentData,
+                    createdAt: new Date().toISOString(),
+                },
+                message: 'Payment recorded successfully',
+            });
+        }, 500);
+    });
+};
+
+/**
  * Process advance salary request
  * @param {string} staffId - Staff ID
  * @param {number} amount - Advance amount
@@ -272,6 +343,11 @@ export const fetchExpenses = async (year, month) => {
                     status: 'paid',
                     paymentMethod: 'Bank Transfer',
                     notes: 'Monthly electricity charges',
+                    utilityInfo: {
+                        consumerId: '77889900',
+                        billingMonth: 'December 2024',
+                        dueDate: '2025-01-10'
+                    }
                 },
                 {
                     id: 'exp-2',
@@ -302,6 +378,11 @@ export const fetchExpenses = async (year, month) => {
                     status: 'paid',
                     paymentMethod: 'Bank Transfer',
                     notes: 'Monthly water charges',
+                    utilityInfo: {
+                        consumerId: 'W-9900',
+                        billingMonth: 'December 2024',
+                        dueDate: '2025-01-15'
+                    }
                 },
             ];
             resolve(expenses);
