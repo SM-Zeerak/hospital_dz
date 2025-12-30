@@ -33,6 +33,7 @@ const nurseSchema = z.object({
     yearsOfExperience: z.string().min(1, 'Years of experience is required'),
     specialization: z.string().optional(),
     licenseNumber: z.string().min(1, 'License number is required'),
+    monthlySalary: z.number().min(0, 'Monthly salary must be a positive number'),
     permissions: z.array(z.string()).min(1, 'At least one permission is required'),
 });
 
@@ -158,6 +159,7 @@ const Nurses = () => {
                 role: 'nurse', // Ensure role is fixed to 'nurse'
                 dateOfBirth: values.dateOfBirth?.format ? values.dateOfBirth.format('YYYY-MM-DD') : values.dateOfBirth,
                 permissions: values.permissions || [],
+                monthlySalary: values.monthlySalary ? parseFloat(values.monthlySalary) : 0,
             };
             const validated = nurseSchema.parse(formattedValues);
             createMutation.mutate(validated);
@@ -451,6 +453,18 @@ const Nurses = () => {
                                 rules={[{ required: true, message: 'Please input years of experience!' }]}
                             >
                                 <Input size="large" type="number" placeholder="Enter years" />
+                            </Form.Item>
+                        </FormFieldsGrid>
+
+                        <FormSectionDivider />
+                        <FormSectionTitle>Salary Information</FormSectionTitle>
+                        <FormFieldsGrid>
+                            <Form.Item
+                                name="monthlySalary"
+                                label="Monthly Salary (Rs.)"
+                                rules={[{ required: true, message: 'Please input monthly salary!' }]}
+                            >
+                                <Input type="number" size="large" placeholder="Enter monthly salary" />
                             </Form.Item>
                         </FormFieldsGrid>
 

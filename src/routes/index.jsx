@@ -22,6 +22,9 @@ import RoomManagement from '@modules/inside/RoomManagement';
 import RoomDetail from '@modules/inside/RoomDetail';
 import Appointments from '@modules/inside/Appointments';
 import AppointmentDetail from '@modules/inside/AppointmentDetail';
+import Attendance from '@modules/inside/Attendance';
+import AttendanceDetail from '@modules/inside/AttendanceDetail';
+import Finance from '@modules/inside/Finance';
 
 export const router = createBrowserRouter([
     {
@@ -199,6 +202,42 @@ export const router = createBrowserRouter([
                 <Inside>
                     <RequireAbility can={[['read', 'Appointments']]}>
                         <AppointmentDetail />
+                    </RequireAbility>
+                </Inside>
+            </RequireAuth>
+        ),
+    },
+    {
+        path: '/attendance',
+        element: (
+            <RequireAuth>
+                <Inside>
+                    <RequireAbility can={[['read', 'Staff']]}>
+                        <Attendance />
+                    </RequireAbility>
+                </Inside>
+            </RequireAuth>
+        ),
+    },
+    {
+        path: '/attendance/:id',
+        element: (
+            <RequireAuth>
+                <Inside>
+                    <RequireAbility can={[['read', 'Staff']]}>
+                        <AttendanceDetail />
+                    </RequireAbility>
+                </Inside>
+            </RequireAuth>
+        ),
+    },
+    {
+        path: '/finance',
+        element: (
+            <RequireAuth>
+                <Inside>
+                    <RequireAbility can={[['read', 'Finance']]}>
+                        <Finance />
                     </RequireAbility>
                 </Inside>
             </RequireAuth>

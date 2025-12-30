@@ -33,6 +33,7 @@ const staffSchema = z.object({
     yearsOfExperience: z.string().min(1, 'Years of experience is required'),
     specialization: z.string().optional(),
     previousPosition: z.string().optional(),
+    monthlySalary: z.number().min(0, 'Monthly salary must be a positive number'),
     permissions: z.array(z.string()).min(1, 'At least one permission is required'),
 });
 
@@ -174,6 +175,7 @@ const Staff = () => {
                 dateOfBirth: values.dateOfBirth?.format ? values.dateOfBirth.format('YYYY-MM-DD') : values.dateOfBirth,
                 role: 'staff', // Set role as 'staff' for all staff members
                 permissions: values.permissions || [],
+                monthlySalary: values.monthlySalary ? parseFloat(values.monthlySalary) : 0,
             };
             const validated = staffSchema.parse(formattedValues);
             createMutation.mutate(validated);
@@ -479,6 +481,18 @@ const Staff = () => {
                                     <Input size="large" placeholder="Enter previous position" />
                                 </Form.Item>
                             </FormFullWidthField>
+                        </FormFieldsGrid>
+
+                        <FormSectionDivider />
+                        <FormSectionTitle>Salary Information</FormSectionTitle>
+                        <FormFieldsGrid>
+                            <Form.Item
+                                name="monthlySalary"
+                                label="Monthly Salary (Rs.)"
+                                rules={[{ required: true, message: 'Please input monthly salary!' }]}
+                            >
+                                <Input type="number" size="large" placeholder="Enter monthly salary" />
+                            </Form.Item>
                         </FormFieldsGrid>
 
                         <FormSectionDivider />

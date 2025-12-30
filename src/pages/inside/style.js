@@ -197,9 +197,9 @@ export const ChartCard = styled.div`
 
     &:hover {
         box-shadow: ${({ $dark, theme: t }) => {
-            if ($dark) return 'none';
-            return '0 4px 6px rgba(0, 0, 0, 0.07), 0 2px 4px rgba(0, 0, 0, 0.06)';
-        }};
+        if ($dark) return 'none';
+        return '0 4px 6px rgba(0, 0, 0, 0.07), 0 2px 4px rgba(0, 0, 0, 0.06)';
+    }};
     }
 
     @media (max-width: ${({ theme: t }) => t?.breakpoints?.lg || defaultTheme.breakpoints.lg}) {
@@ -446,16 +446,14 @@ export const PageSubtitle = styled.p`
 
 export const AppointmentHeader = styled.div`
     display: flex;
-    flex-direction: column;
-    justify-content: space-between;
-    align-items: flex-start;
+    justify-content: flex-end;
+    align-items: center;
     margin-bottom: ${({ theme: t }) => (t?.spacing?.lg || defaultTheme.spacing.lg)};
-    gap: ${({ theme: t }) => (t?.spacing?.md || defaultTheme.spacing.md)};
 
-    @media (min-width: ${({ theme: t }) => t?.breakpoints?.sm || defaultTheme.breakpoints.sm}) {
-        flex-direction: row;
-        align-items: center;
-        gap: 0;
+    @media (max-width: ${({ theme: t }) => t?.breakpoints?.sm || defaultTheme.breakpoints.sm}) {
+        justify-content: stretch;
+        align-items: stretch;
+        margin-bottom: ${({ theme: t }) => (t?.spacing?.md || defaultTheme.spacing.md)};
     }
 `;
 
@@ -486,4 +484,83 @@ export const TimeSlotButton = styled(AntdButton)`
     width: 100%;
     min-width: 100px;
 `;
+
+// Attendance page styles
+export const AttendanceContainer = styled.div`
+    width: 100%;
+    max-width: 100%;
+    background-color: ${({ theme: t }) => (t?.colors?.background?.light || defaultTheme.colors.background.light)};
+    box-sizing: border-box;
+    position: relative;
+    padding: ${({ theme: t }) => (t?.spacing?.xl || defaultTheme.spacing.xl)} ${({ theme: t }) => (t?.spacing?.lg || defaultTheme.spacing.lg)};
+    overflow-x: hidden;
+
+    @media (max-width: ${({ theme: t }) => t?.breakpoints?.sm || defaultTheme.breakpoints.sm}) {
+        padding: ${({ theme: t }) => (t?.spacing?.lg || defaultTheme.spacing.lg)} ${({ theme: t }) => (t?.spacing?.md || defaultTheme.spacing.md)};
+    }
+`;
+
+export const AttendanceHeader = styled.div`
+    display: flex;
+    flex-direction: column;
+    gap: ${({ theme: t }) => (t?.spacing?.md || defaultTheme.spacing.md)};
+    margin-bottom: ${({ theme: t }) => (t?.spacing?.lg || defaultTheme.spacing.lg)};
+
+    @media (min-width: ${({ theme: t }) => t?.breakpoints?.md || defaultTheme.breakpoints.md}) {
+        flex-direction: row;
+        justify-content: space-between;
+        align-items: flex-start;
+    }
+`;
+
+export const AttendanceTitle = styled.h1`
+    font-size: ${({ theme: t }) => (t?.responsive?.fontSize?.title?.default || responsive.fontSize.title.default)};
+    font-weight: 700;
+    margin: 0;
+    color: ${({ theme: t }) => (t?.colors?.text?.primary || defaultTheme.colors.text.primary)};
+`;
+
+export const AttendanceHeaderActions = styled.div`
+    display: flex;
+    flex-direction: column;
+    gap: ${({ theme: t }) => (t?.spacing?.sm || defaultTheme.spacing.sm)};
+    width: 100%;
+
+    @media (min-width: ${({ theme: t }) => t?.breakpoints?.md || defaultTheme.breakpoints.md}) {
+        flex-direction: row;
+        align-items: center;
+        width: auto;
+        gap: ${({ theme: t }) => (t?.spacing?.md || defaultTheme.spacing.md)};
+    }
+`;
+
+export const AttendanceActionButtons = styled.div`
+    display: flex;
+    gap: ${({ theme: t }) => (t?.spacing?.sm || defaultTheme.spacing.sm)};
+    flex-wrap: wrap;
+`;
+
+export const SalaryButton = styled(AntdButton)`
+    && {
+        ${({ $active, theme: t = defaultTheme }) => $active ? `
+            background-color: ${t.colors.primary} !important;
+            border-color: ${t.colors.primary} !important;
+            color: ${t.colors.background.default} !important;
+            &:hover {
+                background-color: ${t.colors.primary} !important;
+                border-color: ${t.colors.primary} !important;
+                color: ${t.colors.background.default} !important;
+            }
+        ` : `
+            background-color: ${t.colors.background.default} !important;
+            border-color: ${t.colors.border} !important;
+            color: ${t.colors.text.primary} !important;
+            &:hover {
+                border-color: ${t.colors.primary} !important;
+                color: ${t.colors.primary} !important;
+            }
+        `}
+    }
+`;
+
 

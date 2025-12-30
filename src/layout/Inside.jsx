@@ -17,6 +17,7 @@ import {
     HiOutlineCalendar,
     HiOutlineOfficeBuilding,
     HiOutlineUsers,
+    HiOutlineClock,
 } from 'react-icons/hi';
 import { MdPalette } from 'react-icons/md';
 import { useUIStore } from '@stores/ui.store';
@@ -157,6 +158,13 @@ const Inside = ({ children }) => {
                     permission: 'view_nurses', // Check for view permission
                     role: null,
                 },
+                {
+                    key: '/attendance',
+                    icon: <HiOutlineClock />,
+                    label: 'Attendance',
+                    permission: 'view_staff', // Check for view permission
+                    role: null,
+                },
             ],
         },
         {
@@ -182,6 +190,13 @@ const Inside = ({ children }) => {
                 },
             ],
         },
+        {
+            key: '/finance',
+            icon: <HiOutlineClock />,
+            label: 'Finance',
+            permission: 'view_finance',
+            role: null,
+        },
     ];
 
     // Helper function to check if user can access a menu item
@@ -201,10 +216,10 @@ const Inside = ({ children }) => {
             // Check for granular permissions (view_doctors, view_staff, etc.)
             if (item.permission && item.permission.startsWith('view_')) {
                 const resource = item.permission.replace('view_', '');
-                return hasResourcePermission(userPermissions, resource, 'view') || 
-                       hasResourcePermission(userPermissions, resource, 'manage') ||
-                       hasPermission(userPermissions, 'manage_employees') ||
-                       hasPermission(userPermissions, item.permission);
+                return hasResourcePermission(userPermissions, resource, 'view') ||
+                    hasResourcePermission(userPermissions, resource, 'manage') ||
+                    hasPermission(userPermissions, 'manage_employees') ||
+                    hasPermission(userPermissions, item.permission);
             }
             if (item.permission) {
                 return hasPermission(userPermissions, item.permission);
@@ -236,7 +251,7 @@ const Inside = ({ children }) => {
             }
             return null;
         }
-        
+
         return canAccessMenuItem(item) ? item : null;
     }).filter(Boolean);
 
@@ -247,7 +262,7 @@ const Inside = ({ children }) => {
             icon: item.icon,
             label: item.label,
         };
-        
+
         // Add children if they exist
         if (item.children && Array.isArray(item.children) && item.children.length > 0) {
             menuItem.children = item.children.map((child) => ({
@@ -256,7 +271,7 @@ const Inside = ({ children }) => {
                 label: child.label,
             }));
         }
-        
+
         return menuItem;
     });
 
@@ -408,8 +423,8 @@ const Inside = ({ children }) => {
                 }}
             />
 
-            <SidebarBackdrop 
-                $show={!sidebarCollapsed} 
+            <SidebarBackdrop
+                $show={!sidebarCollapsed}
                 onClick={() => toggleSidebar()}
             />
             <Layout>
@@ -426,7 +441,11 @@ const Inside = ({ children }) => {
                         theme="dark"
                         mode="inline"
                         selectedKeys={[location.pathname]}
-                        openKeys={location.pathname.startsWith('/rooms') || location.pathname.startsWith('/ipd') ? ['ipd'] : undefined}
+                        openKeys={
+                            location.pathname.startsWith('/rooms') || location.pathname.startsWith('/ipd') ? ['ipd'] :
+                                location.pathname.startsWith('/doctors') || location.pathname.startsWith('/staff') || location.pathname.startsWith('/nurses') || location.pathname.startsWith('/attendance') ? ['employees'] :
+                                    undefined
+                        }
                         items={menuItems}
                         onClick={({ key }) => {
                             // Only navigate if it's a route (starts with /)
@@ -495,7 +514,11 @@ const Inside = ({ children }) => {
                         theme="dark"
                         mode="inline"
                         selectedKeys={[location.pathname]}
-                        openKeys={location.pathname.startsWith('/rooms') || location.pathname.startsWith('/ipd') ? ['ipd'] : undefined}
+                        openKeys={
+                            location.pathname.startsWith('/rooms') || location.pathname.startsWith('/ipd') ? ['ipd'] :
+                                location.pathname.startsWith('/doctors') || location.pathname.startsWith('/staff') || location.pathname.startsWith('/nurses') || location.pathname.startsWith('/attendance') ? ['employees'] :
+                                    undefined
+                        }
                         items={menuItems}
                         onClick={({ key }) => {
                             // Only navigate if it's a route (starts with /)
@@ -506,7 +529,7 @@ const Inside = ({ children }) => {
                             }
                         }}
                     />
-                    </DrawerContent>
+                </DrawerContent>
             </Drawer>
         </InsideLayoutContainer>
     );

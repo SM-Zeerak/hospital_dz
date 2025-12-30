@@ -34,6 +34,8 @@ const doctorSchema = z.object({
     specialization: z.string().min(1, 'Specialization is required'),
     licenseNumber: z.string().min(1, 'License number is required'),
     previousHospital: z.string().optional(),
+    monthlySalary: z.number().min(0, 'Monthly salary must be a positive number'),
+    workingDaysPerMonth: z.number().min(1, 'Working days per month must be at least 1').max(31, 'Working days cannot exceed 31'),
 });
 
 export const DOCTOR_DEPARTMENTS = [
@@ -119,6 +121,8 @@ const Doctors = () => {
             const formattedValues = {
                 ...values,
                 dateOfBirth: values.dateOfBirth?.format ? values.dateOfBirth.format('YYYY-MM-DD') : values.dateOfBirth,
+                monthlySalary: values.monthlySalary ? parseFloat(values.monthlySalary) : 0,
+                workingDaysPerMonth: values.workingDaysPerMonth ? parseInt(values.workingDaysPerMonth) : 30,
             };
             const validated = doctorSchema.parse(formattedValues);
             createMutation.mutate(validated);
@@ -426,6 +430,47 @@ const Doctors = () => {
                                     <Input size="large" placeholder="Enter previous hospital name" />
                                 </Form.Item>
                             </FormFullWidthField>
+                        </FormFieldsGrid>
+
+                        <FormSectionDivider />
+                        <FormSectionTitle>Salary Information</FormSectionTitle>
+                        <FormFieldsGrid>
+                            <Form.Item
+                                name="monthlySalary"
+                                label="Monthly Salary (Rs.)"
+                                rules={[{ required: true, message: 'Please input monthly salary!' }]}
+                            >
+                                <Input type="number" size="large" placeholder="Enter monthly salary" />
+                            </Form.Item>
+                            <Form.Item
+                                name="workingDaysPerMonth"
+                                label="Working Days Per Month"
+                                rules={[{ required: true, message: 'Please input working days per month!' }]}
+                                tooltip="Number of days the doctor will work in a month"
+                            >
+                                <Input type="number" size="large" placeholder="e.g., 20, 25, 30" min={1} max={31} />
+                            </Form.Item>
+                            <Form.Item
+                                label="Per Day Salary (Calculated)"
+                                shouldUpdate={(prevValues, currentValues) => 
+                                    prevValues.monthlySalary !== currentValues.monthlySalary || 
+                                    prevValues.workingDaysPerMonth !== currentValues.workingDaysPerMonth
+                                }
+                            >
+                                {({ getFieldValue }) => {
+                                    const monthlySalary = parseFloat(getFieldValue('monthlySalary')) || 0;
+                                    const workingDays = parseFloat(getFieldValue('workingDaysPerMonth')) || 0;
+                                    const perDaySalary = workingDays > 0 ? (monthlySalary / workingDays).toFixed(2) : 0;
+                                    return (
+                                        <Input 
+                                            value={`Rs. ${new Intl.NumberFormat('en-PK').format(perDaySalary)}`} 
+                                            disabled 
+                                            size="large"
+                                            style={{ color: theme.colors.primary, fontWeight: 600 }}
+                                        />
+                                    );
+                                }}
+                            </Form.Item>
                         </FormFieldsGrid>
 
                         <FormActionsContainer>
