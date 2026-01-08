@@ -1,5 +1,5 @@
-// Dashboard page with analytics cards and donut chart
-
+import { useMemo } from 'react';
+import { HiOutlineUsers, HiOutlineCalendar, HiOutlineCurrencyDollar, HiOutlineHome } from 'react-icons/hi';
 import AnalyticsCard from '@components/ui/analytics/AnalyticsCard';
 import DonutChart from '@components/ui/charts/DonutChart';
 import {
@@ -10,27 +10,16 @@ import {
     KPICardsGrid,
     ChartCard,
     ChartCardTitle
-} from '@modules/inside/style';
+} from './style';
 
 const Dashboard = () => {
-    // Sample chart data for analytics cards
-    const sampleChartData = [
-        { grey: 60, red: 40 },
-        { grey: 70, red: 30 },
-        { grey: 50, red: 50 },
-        { grey: 80, red: 20 },
-        { grey: 65, red: 35 },
-        { grey: 75, red: 25 },
-    ];
-
-    // Donut chart data
+    // Donut chart data for departments
     const donutDataRaw = [
-        { name: 'Enterprise', value: 19934, color: '#EC4C37' },
-        { name: 'Pro', value: 20934, color: '#FFFFFF' },
-        { name: 'Basic', value: 12934, color: '#66686A' }
+        { name: 'OPD Clinics', value: 19934, color: '#4F46E5' },
+        { name: 'Emergency', value: 10934, color: '#EF4444' },
+        { name: 'IPD/Surgeries', value: 12934, color: '#10B981' }
     ];
 
-    // Calculate total and percentages for donut chart
     const donutTotal = donutDataRaw.reduce((sum, item) => sum + item.value, 0);
     const donutData = donutDataRaw.map(item => ({
         ...item,
@@ -43,56 +32,58 @@ const Dashboard = () => {
                 <LeftColumn>
                     <KPICardsGrid $columns={2} $rows={2}>
                         <AnalyticsCard
-                            title="Total Shipment"
-                            value="8,153"
+                            title="Total Appointments"
+                            value="18,417"
                             change={{
-                                value: '+2.34%',
+                                value: '7.34%',
                                 isPositive: true,
-                                text: 'vs last week'
+                                text: 'more than last month'
                             }}
-                            icon="📦"
-                            chartData={sampleChartData}
+                            icon={<HiOutlineCalendar />}
+                            iconBgColor="#EEF2FF"
+                            iconColor="#4F46E5"
                         />
                         <AnalyticsCard
-                            title="Delivery"
-                            value="4,564"
+                            title="Patient Admissions"
+                            value="2,320"
                             change={{
-                                value: '-1.24%',
+                                value: '3.18%',
                                 isPositive: false,
-                                text: 'vs last week'
+                                text: 'going down'
                             }}
-                            icon="🚚"
-                            chartData={sampleChartData}
+                            icon={<HiOutlineUsers />}
+                            iconBgColor="#FEF2F2"
+                            iconColor="#EF4444"
+                            statusLabel="High Capacity"
+                            statusType="error"
                         />
                         <AnalyticsCard
-                            title="Return"
-                            value="945"
+                            title="Revenue Growth"
+                            value="Rs. 94.5k"
                             change={{
-                                value: '+2.34%',
+                                value: '0.32%',
                                 isPositive: true,
-                                text: 'vs last week'
+                                text: 'looks pretty good'
                             }}
-                            icon="↩️"
-                            chartData={sampleChartData}
+                            icon={<HiOutlineCurrencyDollar />}
+                            iconBgColor="#ECFDF5"
+                            iconColor="#10B981"
                         />
                         <AnalyticsCard
-                            title="Pending"
-                            value="1,243"
-                            change={{
-                                value: '-1.24%',
-                                isPositive: false,
-                                text: 'vs last week'
-                            }}
-                            icon="⏳"
-                            chartData={sampleChartData}
+                            title="Available Rooms"
+                            value="43"
+                            icon={<HiOutlineHome />}
+                            iconBgColor="#FFFBEB"
+                            iconColor="#F59E0B"
+                            statusLabel="12 Cleaning"
                         />
                     </KPICardsGrid>
                 </LeftColumn>
 
                 <ChartsColumn>
-                    <ChartCard $dark>
-                        <ChartCardTitle>Top Performing Plans</ChartCardTitle>
-                        <DonutChart data={donutData} $dark />
+                    <ChartCard>
+                        <ChartCardTitle>Department Revenue</ChartCardTitle>
+                        <DonutChart data={donutData} />
                     </ChartCard>
                 </ChartsColumn>
             </FirstRowContainer>
@@ -101,4 +92,3 @@ const Dashboard = () => {
 };
 
 export default Dashboard;
-

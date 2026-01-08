@@ -114,8 +114,31 @@ export const SearchWrapper = styled.div`
 
 export const TableContent = styled.div`
     width: 100%;
+    max-width: 100%;
     overflow-x: auto;
+    overflow-y: hidden;
     -webkit-overflow-scrolling: touch;
+
+    /* Custom scrollbar - only show when needed */
+    &::-webkit-scrollbar {
+        height: 6px;
+    }
+
+    &::-webkit-scrollbar-track {
+        background: transparent;
+        border-radius: ${({ theme: t }) => t?.borderRadius?.sm || defaultTheme.borderRadius.sm};
+    }
+
+    &::-webkit-scrollbar-thumb {
+        background: ${({ theme: t }) => t?.colors?.border || defaultTheme.colors.border};
+        border-radius: ${({ theme: t }) => t?.borderRadius?.sm || defaultTheme.borderRadius.sm};
+        opacity: 0.3;
+
+        &:hover {
+            opacity: 1;
+            background: ${({ theme: t }) => t?.colors?.primary || defaultTheme.colors.primary};
+        }
+    }
 
     @media (max-width: ${({ theme: t }) => t?.breakpoints?.sm || defaultTheme.breakpoints.sm}) {
         overflow-x: visible;

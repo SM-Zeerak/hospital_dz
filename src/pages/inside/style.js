@@ -197,9 +197,9 @@ export const ChartCard = styled.div`
 
     &:hover {
         box-shadow: ${({ $dark, theme: t }) => {
-            if ($dark) return 'none';
-            return '0 4px 6px rgba(0, 0, 0, 0.07), 0 2px 4px rgba(0, 0, 0, 0.06)';
-        }};
+        if ($dark) return 'none';
+        return '0 4px 6px rgba(0, 0, 0, 0.07), 0 2px 4px rgba(0, 0, 0, 0.06)';
+    }};
     }
 
     @media (max-width: ${({ theme: t }) => t?.breakpoints?.lg || defaultTheme.breakpoints.lg}) {
@@ -241,9 +241,11 @@ export const ChartCardTitle = styled.div`
 // Staff and Doctors page styles
 export const StaffContainer = styled.div`
     width: 100%;
+    max-width: 100%;
     min-height: calc(100vh - 72px);
     padding: ${({ theme: t }) => (t?.spacing?.lg || defaultTheme.spacing.lg)};
     box-sizing: border-box;
+    overflow-x: hidden;
 
     @media (max-width: ${({ theme: t }) => t?.breakpoints?.md || defaultTheme.breakpoints.md}) {
         padding: ${({ theme: t }) => (t?.spacing?.md || defaultTheme.spacing.md)};
@@ -254,9 +256,6 @@ export const StaffContainer = styled.div`
     }
 `;
 
-export const DoctorsContainer = styled(StaffContainer)``;
-
-export const RoomManagementContainer = styled(StaffContainer)``;
 
 export const StaffHeader = styled.div`
     display: flex;
@@ -271,9 +270,6 @@ export const StaffHeader = styled.div`
     }
 `;
 
-export const DoctorsHeader = styled(StaffHeader)``;
-
-export const RoomManagementHeader = styled(StaffHeader)``;
 
 export const StaffTitle = styled.h1`
     font-size: ${({ theme: t }) => (t?.responsive?.fontSize?.title?.default || responsive.fontSize.title.default)};
@@ -291,20 +287,19 @@ export const StaffTitle = styled.h1`
     }
 `;
 
-export const DoctorsTitle = styled(StaffTitle)``;
 
 export const ActionBar = styled.div`
     display: flex;
-    gap: ${({ theme: t }) => (t?.spacing?.lg || defaultTheme.spacing.lg)};
-    margin: ${({ theme: t }) => (t?.spacing?.md || defaultTheme.spacing.md)};
+    flex-direction: column;
+    gap: ${({ theme: t }) => (t?.spacing?.sm || defaultTheme.spacing.sm)};
+    width: 100%;
+    align-items: stretch;
 
-    @media (max-width: ${({ theme: t }) => t?.breakpoints?.sm || defaultTheme.breakpoints.sm}) {
-        width: 100%;
-        margin: 0;
-        
-        button {
-            flex: 1;
-        }
+    @media (min-width: ${({ theme: t }) => t?.breakpoints?.sm || defaultTheme.breakpoints.sm}) {
+        flex-direction: row;
+        width: auto;
+        align-items: center;
+        gap: ${({ theme: t }) => (t?.spacing?.md || defaultTheme.spacing.md)};
     }
 `;
 
@@ -422,21 +417,44 @@ export const BillSummaryNet = styled.div`
 // Appointment styles
 export const AppointmentContainer = styled.div`
     width: 100%;
-    height: 100%;
     max-width: 100%;
     background-color: ${({ theme: t }) => (t?.colors?.background?.light || defaultTheme.colors.background.light)};
     min-height: 100vh;
     box-sizing: border-box;
     position: relative;
     padding: ${({ theme: t }) => (t?.spacing?.xl || defaultTheme.spacing.xl)} ${({ theme: t }) => (t?.spacing?.lg || defaultTheme.spacing.lg)};
+    overflow-x: hidden;
 
     @media (max-width: ${({ theme: t }) => t?.breakpoints?.sm || defaultTheme.breakpoints.sm}) {
         padding: ${({ theme: t }) => (t?.spacing?.lg || defaultTheme.spacing.lg)} ${({ theme: t }) => (t?.spacing?.md || defaultTheme.spacing.md)};
     }
 `;
 
+export const PageTitle = styled.h1`
+    font-size: ${({ theme: t }) => (t?.responsive?.fontSize?.title?.default || responsive.fontSize.title.default)};
+    font-weight: 700;
+    margin: 0;
+    margin-bottom: ${({ theme: t }) => (t?.spacing?.xs || defaultTheme.spacing.xs)};
+    color: ${({ theme: t }) => (t?.colors?.text?.primary || defaultTheme.colors.text.primary)};
+`;
+
+export const PageSubtitle = styled.p`
+    font-size: ${({ theme: t }) => (t?.responsive?.fontSize?.body?.default || responsive.fontSize.body.default)};
+    color: ${({ theme: t }) => (t?.colors?.text?.secondary || defaultTheme.colors.text.secondary)};
+    margin: 0;
+`;
+
 export const AppointmentHeader = styled.div`
+    display: flex;
+    justify-content: flex-end;
+    align-items: center;
     margin-bottom: ${({ theme: t }) => (t?.spacing?.lg || defaultTheme.spacing.lg)};
+
+    @media (max-width: ${({ theme: t }) => t?.breakpoints?.sm || defaultTheme.breakpoints.sm}) {
+        justify-content: stretch;
+        align-items: stretch;
+        margin-bottom: ${({ theme: t }) => (t?.spacing?.md || defaultTheme.spacing.md)};
+    }
 `;
 
 export const DoctorPreviewCard = styled(Card)`
@@ -466,4 +484,83 @@ export const TimeSlotButton = styled(AntdButton)`
     width: 100%;
     min-width: 100px;
 `;
+
+// Attendance page styles
+export const AttendanceContainer = styled.div`
+    width: 100%;
+    max-width: 100%;
+    background-color: ${({ theme: t }) => (t?.colors?.background?.light || defaultTheme.colors.background.light)};
+    box-sizing: border-box;
+    position: relative;
+    padding: ${({ theme: t }) => (t?.spacing?.xl || defaultTheme.spacing.xl)} ${({ theme: t }) => (t?.spacing?.lg || defaultTheme.spacing.lg)};
+    overflow-x: hidden;
+
+    @media (max-width: ${({ theme: t }) => t?.breakpoints?.sm || defaultTheme.breakpoints.sm}) {
+        padding: ${({ theme: t }) => (t?.spacing?.lg || defaultTheme.spacing.lg)} ${({ theme: t }) => (t?.spacing?.md || defaultTheme.spacing.md)};
+    }
+`;
+
+export const AttendanceHeader = styled.div`
+    display: flex;
+    flex-direction: column;
+    gap: ${({ theme: t }) => (t?.spacing?.md || defaultTheme.spacing.md)};
+    margin-bottom: ${({ theme: t }) => (t?.spacing?.lg || defaultTheme.spacing.lg)};
+
+    @media (min-width: ${({ theme: t }) => t?.breakpoints?.md || defaultTheme.breakpoints.md}) {
+        flex-direction: row;
+        justify-content: space-between;
+        align-items: flex-start;
+    }
+`;
+
+export const AttendanceTitle = styled.h1`
+    font-size: ${({ theme: t }) => (t?.responsive?.fontSize?.title?.default || responsive.fontSize.title.default)};
+    font-weight: 700;
+    margin: 0;
+    color: ${({ theme: t }) => (t?.colors?.text?.primary || defaultTheme.colors.text.primary)};
+`;
+
+export const AttendanceHeaderActions = styled.div`
+    display: flex;
+    flex-direction: column;
+    gap: ${({ theme: t }) => (t?.spacing?.sm || defaultTheme.spacing.sm)};
+    width: 100%;
+
+    @media (min-width: ${({ theme: t }) => t?.breakpoints?.md || defaultTheme.breakpoints.md}) {
+        flex-direction: row;
+        align-items: center;
+        width: auto;
+        gap: ${({ theme: t }) => (t?.spacing?.md || defaultTheme.spacing.md)};
+    }
+`;
+
+export const AttendanceActionButtons = styled.div`
+    display: flex;
+    gap: ${({ theme: t }) => (t?.spacing?.sm || defaultTheme.spacing.sm)};
+    flex-wrap: wrap;
+`;
+
+export const SalaryButton = styled(AntdButton)`
+    && {
+        ${({ $active, theme: t = defaultTheme }) => $active ? `
+            background-color: ${t.colors.primary} !important;
+            border-color: ${t.colors.primary} !important;
+            color: ${t.colors.background.default} !important;
+            &:hover {
+                background-color: ${t.colors.primary} !important;
+                border-color: ${t.colors.primary} !important;
+                color: ${t.colors.background.default} !important;
+            }
+        ` : `
+            background-color: ${t.colors.background.default} !important;
+            border-color: ${t.colors.border} !important;
+            color: ${t.colors.text.primary} !important;
+            &:hover {
+                border-color: ${t.colors.primary} !important;
+                color: ${t.colors.primary} !important;
+            }
+        `}
+    }
+`;
+
 

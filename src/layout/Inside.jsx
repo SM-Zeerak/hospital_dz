@@ -15,6 +15,12 @@ import {
     HiOutlineUserCircle,
     HiOutlineHome,
     HiOutlineCalendar,
+    HiOutlineOfficeBuilding,
+    HiOutlineUsers,
+    HiOutlineClock,
+    HiOutlineCurrencyDollar,
+    HiOutlineCash,
+    HiOutlineDocumentText,
 } from 'react-icons/hi';
 import { MdPalette } from 'react-icons/md';
 import { useUIStore } from '@stores/ui.store';
@@ -23,6 +29,7 @@ import { useAuth } from '@context/AuthProvider';
 import { useUserData } from '@hooks/useUserData';
 import { useLogout } from '@hooks/useAuth';
 import { theme } from '@theme/theme';
+import { hasPermission, hasResourcePermission } from '@utils/permissions';
 import DeviceConflictOverlay from '@components/ui/DeviceConflictOverlay';
 import AlertBanner from '@components/ui/AlertBanner';
 import {
@@ -99,33 +106,221 @@ const Inside = ({ children }) => {
         return path.split('/').pop().charAt(0).toUpperCase() + path.split('/').pop().slice(1);
     };
 
-    const menuItems = [
+    // Get user permissions
+    const userPermissions = userData?.permissions || [];
+    const userRole = userData?.role || user?.role || 'guest';
+
+    // Define all menu items with permission requirements
+    const allMenuItems = [
         {
             key: '/',
             icon: <HiOutlineViewGrid />,
             label: 'Dashboard',
-        },
-        {
-            key: '/staff',
-            icon: <HiOutlineUserGroup />,
-            label: 'Staff',
-        },
-        {
-            key: '/doctors',
-            icon: <HiOutlineUserCircle />,
-            label: 'Doctors',
-        },
-        {
-            key: '/rooms',
-            icon: <HiOutlineHome />,
-            label: 'Room Management',
+            permission: 'view_dashboard',
+            role: null, // Available to all authenticated users
         },
         {
             key: '/appointments',
             icon: <HiOutlineCalendar />,
             label: 'Appointments',
+            permission: 'manage_appointments',
+            role: null, // Check permission
+        },
+        {
+            key: '/patients',
+            icon: <HiOutlineUserGroup />,
+            label: 'Patient Management',
+            permission: 'manage_patients',
+            role: null, // Check permission
+        },
+        {
+            key: 'employees',
+            icon: <HiOutlineUsers />,
+            label: 'Employees',
+            permission: null, // Parent item - check children
+            role: null,
+            children: [
+                {
+                    key: '/doctors',
+                    icon: <HiOutlineUserCircle />,
+                    label: 'Doctors',
+                    permission: 'view_doctors', // Check for view permission
+                    role: null,
+                },
+                {
+                    key: '/staff',
+                    icon: <HiOutlineUserGroup />,
+                    label: 'Staff',
+                    permission: 'view_staff', // Check for view permission
+                    role: null,
+                },
+                {
+                    key: '/nurses',
+                    icon: <HiOutlineUserGroup />,
+                    label: 'Nurses',
+                    permission: 'view_nurses', // Check for view permission
+                    role: null,
+                },
+                {
+                    key: '/attendance',
+                    icon: <HiOutlineClock />,
+                    label: 'Attendance',
+                    permission: 'view_staff', // Check for view permission
+                    role: null,
+                },
+            ],
+        },
+        {
+            key: 'ipd',
+            icon: <HiOutlineOfficeBuilding />,
+            label: 'IPD Management',
+            permission: null, // Parent item - check children
+            role: null,
+            children: [
+                {
+                    key: '/rooms',
+                    icon: <HiOutlineHome />,
+                    label: 'Room Management',
+                    permission: 'view_rooms', // Check for view permission
+                    role: null,
+                },
+                {
+                    key: '/ipd/patients',
+                    icon: <HiOutlineOfficeBuilding />,
+                    label: 'Admitted Patients',
+                    permission: 'view_ipd_patients', // Check for view permission
+                    role: null,
+                },
+            ],
+        },
+        {
+            key: 'finance',
+            icon: <HiOutlineClock />,
+            label: 'Finance',
+            permission: 'view_finance',
+            role: null,
+            children: [
+                {
+                    key: '/finance', // Dashboard
+                    icon: <HiOutlineViewGrid />,
+                    label: 'Dashboard',
+                    permission: 'view_finance',
+                    role: null,
+                },
+                {
+                    key: '/finance/billing',
+                    icon: <HiOutlineCurrencyDollar />,
+                    label: 'Billing',
+                    permission: 'view_finance', // Or view_billing if separating permissions
+                    role: null,
+                },
+                {
+                    key: '/finance/expenses',
+                    icon: <HiOutlineCash />,
+                    label: 'Expenses',
+                    permission: 'view_finance',
+                    role: null,
+                },
+                {
+                    key: '/finance/insurance',
+                    icon: <HiOutlineOfficeBuilding />, // Shield icon equivalent not imported, utilizing office building for now or existing icon
+                    label: 'Insurance',
+                    permission: 'view_finance',
+                    role: null,
+                },
+                {
+                    key: '/finance/payments',
+                    icon: <HiOutlineCash />,
+                    label: 'Payments',
+                    permission: 'view_finance',
+                    role: null,
+                },
+                {
+                    key: '/finance/reports',
+                    icon: <HiOutlineDocumentText />, // Need to import this
+                    label: 'Reports',
+                    permission: 'view_finance',
+                    role: null,
+                },
+            ],
         },
     ];
+
+    // Helper function to check if user can access a menu item
+    const canAccessMenuItem = (item) => {
+        // Admin can see everything
+        if (userRole === 'admin' || userRole === 'super-admin') {
+            return true;
+        }
+
+        // If no permission required, show to all authenticated users
+        if (!item.permission) {
+            return true;
+        }
+
+        // Check if user has the required permission
+        if (userPermissions && userPermissions.length > 0) {
+            // Check for granular permissions (view_doctors, view_staff, etc.)
+            if (item.permission && item.permission.startsWith('view_')) {
+                const resource = item.permission.replace('view_', '');
+                return hasResourcePermission(userPermissions, resource, 'view') ||
+                    hasResourcePermission(userPermissions, resource, 'manage') ||
+                    hasPermission(userPermissions, 'manage_employees') ||
+                    hasPermission(userPermissions, item.permission);
+            }
+            if (item.permission) {
+                return hasPermission(userPermissions, item.permission);
+            }
+        }
+
+        // Fallback: check role-based access
+        if (userRole === 'staff' || userRole === 'receptionist') {
+            // Staff/receptionist can see appointments and patients
+            return item.key === '/appointments' || item.key === '/patients' || item.key === '/';
+        }
+
+        // Default: show dashboard only
+        return item.key === '/';
+    };
+
+    // Filter menu items based on permissions and role
+    const filteredMenuItems = allMenuItems.map((item) => {
+        // Handle nested items (children)
+        if (item.children && Array.isArray(item.children)) {
+            // Filter children based on permissions
+            const accessibleChildren = item.children.filter(canAccessMenuItem);
+            // Only show parent if it has at least one accessible child
+            if (accessibleChildren.length > 0) {
+                return {
+                    ...item,
+                    children: accessibleChildren,
+                };
+            }
+            return null;
+        }
+
+        return canAccessMenuItem(item) ? item : null;
+    }).filter(Boolean);
+
+    // Transform menu items to Ant Design Menu format
+    const menuItems = filteredMenuItems.map((item) => {
+        const menuItem = {
+            key: item.key,
+            icon: item.icon,
+            label: item.label,
+        };
+
+        // Add children if they exist
+        if (item.children && Array.isArray(item.children) && item.children.length > 0) {
+            menuItem.children = item.children.map((child) => ({
+                key: child.key,
+                icon: child.icon,
+                label: child.label,
+            }));
+        }
+
+        return menuItem;
+    });
 
     const userMenuItems = [
         {
@@ -246,6 +441,36 @@ const Inside = ({ children }) => {
         window.location.href = 'mailto:admin@example.com?subject=Password Compromise Alert';
     };
 
+    const [openKeys, setOpenKeys] = useState([]);
+
+    // Update openKeys based on current path when location changes
+    useEffect(() => {
+        const path = location.pathname;
+        const newOpenKeys = [];
+        if (path.startsWith('/rooms') || path.startsWith('/ipd')) {
+            newOpenKeys.push('ipd');
+        } else if (path.startsWith('/doctors') || path.startsWith('/staff') || path.startsWith('/nurses') || path.startsWith('/attendance')) {
+            newOpenKeys.push('employees');
+        } else if (path.startsWith('/finance')) {
+            newOpenKeys.push('finance');
+        }
+        setOpenKeys((prev) => [...new Set([...prev, ...newOpenKeys])]);
+    }, [location.pathname]);
+
+    const onOpenChange = (keys) => {
+        // Latest open key
+        const latestOpenKey = keys.find((key) => openKeys.indexOf(key) === -1);
+
+        // List of root submenu keys
+        const rootSubmenuKeys = ['employees', 'ipd', 'finance'];
+
+        if (rootSubmenuKeys.indexOf(latestOpenKey) === -1) {
+            setOpenKeys(keys);
+        } else {
+            setOpenKeys(latestOpenKey ? [latestOpenKey] : []);
+        }
+    };
+
     return (
         <InsideLayoutContainer $bannerHeight={bannerHeight}>
             <AlertBanner
@@ -275,8 +500,8 @@ const Inside = ({ children }) => {
                 }}
             />
 
-            <SidebarBackdrop 
-                $show={!sidebarCollapsed} 
+            <SidebarBackdrop
+                $show={!sidebarCollapsed}
                 onClick={() => toggleSidebar()}
             />
             <Layout>
@@ -293,10 +518,16 @@ const Inside = ({ children }) => {
                         theme="dark"
                         mode="inline"
                         selectedKeys={[location.pathname]}
+                        openKeys={openKeys}
+                        onOpenChange={onOpenChange}
                         items={menuItems}
                         onClick={({ key }) => {
-                            navigate(key);
-                            setMobileDrawerOpen(false);
+                            // Only navigate if it's a route (starts with /)
+                            // Parent menu items (like 'employees', 'ipd') don't start with /
+                            if (key && typeof key === 'string' && key.startsWith('/')) {
+                                navigate(key);
+                                setMobileDrawerOpen(false);
+                            }
                         }}
                         inlineCollapsed={sidebarCollapsed}
                     />
@@ -357,13 +588,19 @@ const Inside = ({ children }) => {
                         theme="dark"
                         mode="inline"
                         selectedKeys={[location.pathname]}
+                        openKeys={openKeys}
+                        onOpenChange={onOpenChange}
                         items={menuItems}
                         onClick={({ key }) => {
-                            navigate(key);
-                            setMobileDrawerOpen(false);
+                            // Only navigate if it's a route (starts with /)
+                            // Parent menu items (like 'employees', 'ipd') don't start with /
+                            if (key && typeof key === 'string' && key.startsWith('/')) {
+                                navigate(key);
+                                setMobileDrawerOpen(false);
+                            }
                         }}
                     />
-                    </DrawerContent>
+                </DrawerContent>
             </Drawer>
         </InsideLayoutContainer>
     );

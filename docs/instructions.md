@@ -1,3 +1,6 @@
+> [!IMPORTANT]
+> **AI AGENT / DEVELOPER**: This file contains the initial project constraints. For the *current* architectural standards, specific patterns, and "how it works" documentation, **YOU MUST READ `docs/AI_DEVELOPMENT_GUIDE.md` first**. That file takes precedence over this one.
+
 You are generating a **production-ready boilerplate** for **Vite + React 19 (.jsx only) + Ant Design 5 + styled-components** that talks to **Fastify Monorepo** backend via **REST**.
 
 **Hard constraints**
